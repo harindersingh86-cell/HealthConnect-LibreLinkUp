@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Insurance Desk</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#1c2430; --muted:#5d6878; --line:#dde2ea;
+  --brand:#0f6e8c; --brand-ink:#ffffff; --brand-soft:#e3f2f7;
+  --ok:#1d7a46; --ok-soft:#e2f4ea; --warn:#9a5b00; --warn-soft:#fff2d9;
+  --bad:#b3261e; --bad-soft:#fde7e5; --info:#3b4fb8; --info-soft:#e8ebfb;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161d; --panel:#1a212b; --ink:#e6ebf2; --muted:#9aa5b5; --line:#2c3644;
+    --brand:#3fb3d6; --brand-ink:#0b1a20; --brand-soft:#16323c;
+    --ok:#5fd394; --ok-soft:#173326; --warn:#f2b552; --warn-soft:#3a2c12;
+    --bad:#ff8a80; --bad-soft:#3d1c1a; --info:#9fb0ff; --info-soft:#1f2747;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;max-width:1280px;margin:0 auto}
+.top h1{font-size:17px;margin:0;font-weight:650}
+.top .hosp{color:var(--muted);font-size:13px}
+nav{display:flex;gap:2px;overflow-x:auto;padding:0 12px;max-width:1280px;margin:0 auto}
+nav button{border:0;background:none;color:var(--muted);padding:10px 12px;font:inherit;font-weight:550;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--brand);border-bottom-color:var(--brand)}
+nav .count{background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+main{max-width:1280px;margin:0 auto;padding:16px}
+.banner{background:var(--warn-soft);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:var(--shadow)}
+.kpi .l{color:var(--muted);font-size:12px}
+.kpi .v{font-size:21px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi.ok .v{color:var(--ok)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:color-mix(in srgb,var(--bg) 60%,var(--panel));position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.grp td{background:var(--brand-soft);font-weight:600;color:var(--brand)}
+.sub{color:var(--muted);font-size:12px}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-ok{background:var(--ok-soft);color:var(--ok)} .b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-bad{background:var(--bad-soft);color:var(--bad)} .b-info{background:var(--info-soft);color:var(--info)}
+.b-mut{background:color-mix(in srgb,var(--muted) 15%,transparent);color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer;font-weight:550}
+.btn:hover{border-color:var(--brand)}
+.btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn.dan{color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 40%,transparent);border-color:var(--brand)}
+.row input,.row select{width:auto}
+input.rate{width:110px;text-align:right}
+input.rate.custom{border-color:var(--info);background:var(--info-soft)}
+dialog{border:0;border-radius:12px;padding:0;width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--panel);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,15,25,.45)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.dh h3{margin:0;font-size:16px}
+.db{padding:14px 16px}
+.df{padding:12px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--panel)}
+fieldset{border:1px solid var(--line);border-radius:9px;margin:0 0 12px;padding:10px 12px 12px}
+fieldset.rej{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:var(--bad-soft)}
+legend{font-weight:650;padding:0 6px;color:var(--brand)}
+fieldset.rej legend{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.grid label{display:block;font-size:12px;color:var(--muted);font-weight:550}
+.grid label span.req{color:var(--bad)}
+.grid .wide{grid-column:1/-1}
+.grid label input,.grid label select,.grid label textarea{margin-top:3px}
+.detail{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.detail section{border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.detail section.rej{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.detail h4{margin:0 0 6px;font-size:13px;color:var(--brand)}
+.detail section.rej h4{color:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);text-align:center;padding:26px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+#toast.show{opacity:1}
+.subtabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.subtabs button{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:18px;padding:5px 14px;font:inherit;cursor:pointer}
+.subtabs button.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.ins-head{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
+.ins-head div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.pos{color:var(--ok)} .neg{color:var(--bad)}
+@media (max-width:600px){ main{padding:12px} .top{padding:10px 12px} }
+@media print{
+  header,nav,.noprint,.banner,.df,.dh .btn{display:none!important}
+  body{background:#fff;color:#000}
+  dialog{position:static;box-shadow:none;width:100%;max-height:none}
+  dialog[open]~*{display:none}
+  body.printing>*:not(dialog){display:none!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Hospital Insurance Desk</h1>
+    <span class="hosp" id="hospName"></span>
+  </div>
+  <nav id="nav">
+    <button data-tab="dash">Dashboard</button>
+    <button data-tab="mou">MOUs &amp; Insurers <span class="count" id="mouCount" hidden></span></button>
+    <button data-tab="price">Pricing</button>
+    <button data-tab="claims">Patients &amp; Claims</button>
+    <button data-tab="settings">Settings &amp; Backup</button>
+  </nav>
+</header>
+<main id="main"></main>
+
+<dialog id="dlg">
+  <div class="dh"><h3 id="dlgTitle"></h3><button class="btn sm" data-close>✕</button></div>
+  <div class="db" id="dlgBody"></div>
+  <div class="df" id="dlgFoot"></div>
+</dialog>
+<div id="toast"></div>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+/* ================= Storage & helpers ================= */
+const LS_KEY = 'hospital-insurance-desk-v1';
+const blank = () => ({ settings:{hospitalName:'My Hospital', currency:'₹', locale:'en-IN'}, insurers:[], tariffs:[], rates:{}, patients:[] });
+let db = load();
+let ui = { tab:'dash', priceView:'tariff', priceIns:'', tariffCat:'', q:'', fStatus:'', fIns:'', mouQ:'' };
+try { Object.assign(ui, JSON.parse(localStorage.getItem(LS_KEY+'-ui')||'{}')); } catch(e){}
+
+function load(){
+  try { const s = localStorage.getItem(LS_KEY); if (s) { const d = JSON.parse(s); const b = blank(); return {...b, ...d, settings:{...b.settings, ...(d.settings||{})}}; } } catch(e){}
+  return blank();
+}
+function save(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+  catch(e){ toast('Could not save in this browser — export a backup now!'); }
+}
+function saveUI(){ try { localStorage.setItem(LS_KEY+'-ui', JSON.stringify(ui)); } catch(e){} }
+
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const has = v => v !== '' && v != null && !isNaN(parseFloat(v));
+const money = v => has(v) ? (num(v) < 0 ? '-' : '') + db.settings.currency + ' ' + Math.abs(num(v)).toLocaleString(db.settings.locale||'en-IN', {maximumFractionDigits:2}) : '—';
+const fmtDate = d => d ? new Date(d+'T00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+const today = () => { const t = new Date(); t.setHours(0,0,0,0); return t; };
+const iso = dt => { const z = new Date(dt.getTime() - dt.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const daysUntil = d => d ? Math.round((new Date(d+'T00:00') - today())/86400000) : null;
+const insById = id => db.insurers.find(i => i.id === id);
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600); }
+function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+
+/* ================= Domain rules ================= */
+function mouStatus(i){
+  const d = daysUntil(i.endDate), r = has(i.reminderDays) ? num(i.reminderDays) : 30;
+  if (d == null) return {k:'mut', label:'No end date', d};
+  if (d < 0) return {k:'bad', label:`Expired ${-d} day${d===-1?'':'s'} ago`, d};
+  if (d === 0) return {k:'bad', label:'Expires today', d};
+  if (d <= r) return {k:'warn', label:`Renewal due — ${d} day${d===1?'':'s'} left`, d};
+  return {k:'ok', label:`Active · ${d} days left`, d};
+}
+function rateFor(insId, t){
+  const o = db.rates[insId]?.[t.id];
+  if (has(o)) return {v:num(o), custom:true};
+  const ins = insById(insId), disc = num(ins?.discount);
+  return {v: Math.round(num(t.rate) * (1 - disc/100) * 100)/100, custom:false};
+}
+function claimStatus(p){
+  if (p.outcome === 'Rejected') return {k:'bad', label:'Rejected'};
+  if (has(p.settledAmount) && num(p.settledAmount) > 0)
+    return (has(p.finalApproved) && num(p.settledAmount) < num(p.finalApproved)) ? {k:'warn', label:'Partially settled'} : {k:'ok', label:'Settled'};
+  if (has(p.finalApproved) && num(p.finalApproved) > 0) return {k:'info', label:'Final approved'};
+  if (p.finalSubmittedDate || num(p.finalBill) > 0) return {k:'info', label:'Final bill submitted'};
+  if (p.preauthStatus === 'Query Raised') return {k:'warn', label:'Pre-auth query'};
+  if (p.preauthStatus === 'Denied') return {k:'bad', label:'Pre-auth denied'};
+  if (has(p.preauthApproved) && num(p.preauthApproved) > 0) return {k:'ok', label:'Pre-auth approved'};
+  return {k:'mut', label:'Pre-auth pending'};
+}
+const STATUS_LIST = ['Pre-auth pending','Pre-auth query','Pre-auth approved','Pre-auth denied','Final bill submitted','Final approved','Partially settled','Settled','Rejected'];
+const sanctioned = p => num(p.preauthApproved) + num(p.enhancementApproved);
+const outstanding = p => (p.outcome !== 'Rejected' && has(p.finalApproved)) ? Math.max(0, num(p.finalApproved) - num(p.settledAmount)) : 0;
+const deduction = p => has(p.settledAmount) && has(p.finalBill) ? num(p.finalBill) - num(p.settledAmount) - num(p.tds) : null;
+
+/* ================= Form definitions ================= */
+const TARIFF_CATS = ['Room / Bed','ICU','Consultation','Procedure / Surgery','Package','Investigation / Lab','Radiology','OT / Equipment','Nursing / Other'];
+const REJECT_REASONS = ['Non-disclosure of pre-existing disease','Waiting period not completed','Treatment not covered / exclusion','Policy lapsed / inactive','Documents incomplete','Hospitalisation not justified (OPD treatable)','Sum insured exhausted','Late intimation / submission','Non-network / MOU not active','Duplicate claim','Tariff mismatch with MOU','Other'];
+
+const F_INSURER = [
+  {title:'Insurer / TPA', fields:[
+    {k:'name', label:'Insurance company / scheme name', req:true},
+    {k:'type', label:'Type', type:'select', opts:['Insurance Company','TPA','Government Scheme','Corporate','Other']},
+    {k:'tpa', label:'TPA (if any)'},
+    {k:'contactPerson', label:'Contact person'},
+    {k:'phone', label:'Phone', type:'tel'},
+    {k:'email', label:'Email', type:'email'},
+  ]},
+  {title:'MOU (agreement)', fields:[
+    {k:'mouNumber', label:'MOU / agreement number', req:true},
+    {k:'startDate', label:'MOU start date', type:'date', req:true},
+    {k:'endDate', label:'MOU expiry date', type:'date', req:true},
+    {k:'reminderDays', label:'Remind me before expiry (days)', type:'number', def:30},
+    {k:'discount', label:'Discount on hospital tariff (%)', type:'number', def:0, hint:'Used as default insurer rate; you can override per item in Pricing'},
+    {k:'paymentTerms', label:'Payment terms (days)', type:'number'},
+    {k:'notes', label:'Notes / special clauses', type:'textarea', wide:true},
+  ]},
+];
+const F_TARIFF = [{title:'Hospital tariff item', fields:[
+  {k:'category', label:'Category', type:'select', opts:TARIFF_CATS, req:true},
+  {k:'name', label:'Item / room / procedure name', req:true},
+  {k:'code', label:'Code'},
+  {k:'unit', label:'Unit', type:'select', opts:['Per day','Per procedure','Per visit','Per test','Per package','Per hour','Each']},
+  {k:'rate', label:'Hospital rate', type:'number', req:true},
+]}];
+const F_PATIENT = () => [
+  {title:'Patient details', fields:[
+    {k:'name', label:'Patient name', req:true},
+    {k:'uhid', label:'UHID / IP number'},
+    {k:'age', label:'Age', type:'number'},
+    {k:'gender', label:'Gender', type:'select', opts:['','Male','Female','Other']},
+    {k:'phone', label:'Phone', type:'tel'},
+    {k:'doctor', label:'Treating doctor'},
+    {k:'admissionDate', label:'Admission date', type:'date'},
+    {k:'dischargeDate', label:'Discharge date', type:'date'},
+    {k:'roomType', label:'Room / bed category', type:'select', opts:['', ...db.tariffs.filter(t=>/Room|ICU/.test(t.category)).map(t=>t.name)]},
+    {k:'diagnosis', label:'Diagnosis'},
+    {k:'procedure', label:'Procedure / treatment', wide:true},
+  ]},
+  {title:'Insurance', fields:[
+    {k:'insurerId', label:'Insurance company', type:'select', req:true, opts:[['','— select —'], ...db.insurers.map(i=>[i.id, i.name + (i.tpa?` (TPA: ${i.tpa})`:'')])]},
+    {k:'insuranceId', label:'Insurance ID / member ID number', req:true},
+    {k:'policyNumber', label:'Policy number'},
+    {k:'policyHolder', label:'Policy holder / employer'},
+    {k:'claimNumber', label:'Claim / CCN number'},
+    {k:'sumInsured', label:'Sum insured', type:'number'},
+  ]},
+  {title:'Pre-authorization', fields:[
+    {k:'preauthNumber', label:'Pre-auth number'},
+    {k:'preauthDate', label:'Pre-auth date', type:'date'},
+    {k:'preauthTime', label:'Pre-auth time', type:'time'},
+    {k:'preauthRequested', label:'Amount requested', type:'number'},
+    {k:'preauthApproved', label:'Amount approved', type:'number'},
+    {k:'preauthStatus', label:'Pre-auth status', type:'select', opts:['Pending','Approved','Partially Approved','Query Raised','Denied']},
+    {k:'enhancementApproved', label:'Enhancement approved (if any)', type:'number'},
+    {k:'preauthRemarks', label:'Pre-auth remarks', type:'textarea', wide:true},
+  ]},
+  {title:'Final bill & final approval', fields:[
+    {k:'finalBill', label:'Final hospital bill amount', type:'number'},
+    {k:'finalSubmittedDate', label:'Final claim submitted on', type:'date'},
+    {k:'finalApproved', label:'Final approved amount', type:'number'},
+    {k:'finalApprovalDate', label:'Final approval date', type:'date'},
+    {k:'patientPaid', label:'Paid by patient (co-pay / non-payables)', type:'number'},
+  ]},
+  {title:'Settlement', fields:[
+    {k:'settledAmount', label:'Amount settled (received)', type:'number'},
+    {k:'settlementDate', label:'Settlement date', type:'date'},
+    {k:'utr', label:'UTR / cheque / transaction ref.'},
+    {k:'tds', label:'TDS deducted', type:'number'},
+    {k:'deductionReason', label:'Deduction / short-payment reasons', type:'textarea', wide:true},
+  ]},
+  {title:'Claim outcome', fields:[
+    {k:'outcome', label:'Outcome', type:'select', opts:['Active','Rejected'], hint:'Choose “Rejected” to record rejection details'},
+  ]},
+  {title:'Rejection details', cls:'rej', showIf:['outcome','Rejected'], fields:[
+    {k:'rejectionDate', label:'Rejection date', type:'date'},
+    {k:'rejectionStage', label:'Rejected at stage', type:'select', opts:['Pre-authorization','Final claim','Settlement / post-audit']},
+    {k:'rejectionReason', label:'Rejection reason', type:'select', opts:['', ...REJECT_REASONS]},
+    {k:'rejectionLetterNo', label:'Rejection letter / reference no.'},
+    {k:'rejectedAmount', label:'Amount rejected', type:'number'},
+    {k:'appealStatus', label:'Appeal / reconsideration', type:'select', opts:['Not appealed','Appeal filed','Under review','Reversed — approved','Rejection upheld']},
+    {k:'appealDate', label:'Appeal date', type:'date'},
+    {k:'rejectionRemarks', label:'Rejection remarks (insurer wording)', type:'textarea', wide:true},
+  ]},
+];
+
+/* ================= Generic form dialog ================= */
+let dlgSave = null;
+function fieldHtml(f, v){
+  if (v == null || v === '') v = f.def ?? '';
+  const id = 'f_'+f.k, req = f.req ? ' required' : '';
+  let inp;
+  if (f.type === 'select') {
+    inp = `<select id="${id}" name="${f.k}"${req}>` + f.opts.map(o => { const [val,lab] = Array.isArray(o) ? o : [o,o||'—']; return `<option value="${esc(val)}"${String(val)===String(v)?' selected':''}>${esc(lab)}</option>`; }).join('') + `</select>`;
+  } else if (f.type === 'textarea') {
+    inp = `<textarea id="${id}" name="${f.k}" rows="2">${esc(v)}</textarea>`;
+  } else {
+    inp = `<input id="${id}" name="${f.k}" type="${f.type||'text'}"${f.type==='number'?' step="any" min="0"':''} value="${esc(v)}"${req}>`;
+  }
+  return `<label class="${f.wide?'wide':''}">${esc(f.label)}${f.req?' <span class="req">*</span>':''}${inp}${f.hint?`<span class="sub">${esc(f.hint)}</span>`:''}</label>`;
+}
+function openForm(title, sections, data, onSave){
+  $('#dlgTitle').textContent = title;
+  $('#dlgBody').innerHTML = `<form id="frm" novalidate>` + sections.map(s =>
+    `<fieldset class="${s.cls||''}"${s.showIf?` data-showif="${s.showIf[0]}=${s.showIf[1]}"`:''}><legend>${esc(s.title)}</legend><div class="grid">${s.fields.map(f=>fieldHtml(f, data[f.k])).join('')}</div></fieldset>`
+  ).join('') + `</form>`;
+  $('#dlgFoot').innerHTML = `<button class="btn" data-close>Cancel</button><button class="btn pri" id="dlgOk">Save</button>`;
+  dlgSave = () => {
+    const frm = $('#frm'), out = {...data};
+    for (const el of frm.elements) if (el.name) out[el.name] = el.value.trim();
+    const missing = sections.flatMap(s => s.fields).filter(f => f.req && !out[f.k]);
+    if (missing.length) { toast('Please fill: ' + missing.map(f=>f.label).join(', ')); frm.elements[missing[0].k]?.focus(); return; }
+    if (onSave(out) !== false) { save(); closeDlg(); render(); }
+  };
+  const sync = () => document.querySelectorAll('#frm [data-showif]').forEach(fs => { const [k,v] = fs.dataset.showif.split('='); fs.hidden = $('#frm').elements[k]?.value !== v; });
+  $('#frm').addEventListener('change', sync); sync();
+  $('#dlg').showModal();
+}
+function openView(title, html, foot){
+  $('#dlgTitle').textContent = title; $('#dlgBody').innerHTML = html;
+  $('#dlgFoot').innerHTML = (foot||'') + `<button class="btn" data-close>Close</button>`;
+  dlgSave = null; $('#dlg').showModal();
+}
+function closeDlg(){ $('#dlg').close(); document.body.classList.remove('printing'); }
+
+/* ================= Rendering ================= */
+function render(){
+  $('#hospName').textContent = db.settings.hospitalName || '';
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const due = db.insurers.filter(i => ['warn','bad'].includes(mouStatus(i).k)).length;
+  $('#mouCount').hidden = !due; $('#mouCount').textContent = due;
+  $('#main').innerHTML = reminderBanner() + ({dash:vDash, mou:vMou, price:vPrice, claims:vClaims, settings:vSettings}[ui.tab] || vDash)();
+  saveUI();
+}
+function reminderBanner(){
+  const list = db.insurers.map(i => ({i, s:mouStatus(i)})).filter(x => ['warn','bad'].includes(x.s.k)).sort((a,b)=>a.s.d-b.s.d);
+  if (!list.length) return '';
+  const expired = list.filter(x=>x.s.d<=0).length;
+  return `<div class="banner ${expired?'bad':''}"><strong>⏰ MOU renewal reminder:</strong> ${list.slice(0,4).map(x=>`${esc(x.i.name)} — ${esc(x.s.label)} (${fmtDate(x.i.endDate)})`).join(' · ')}${list.length>4?` · +${list.length-4} more`:''}
+    ${ui.tab!=='mou'?`<button class="btn sm" data-act="goto" data-tab="mou">Review MOUs</button>`:''}</div>`;
+}
+const badge = s => `<span class="badge b-${s.k}">${esc(s.label)}</span>`;
+const empty = (msg, btn) => `<div class="empty">${msg}${btn?`<div style="margin-top:10px">${btn}</div>`:''}</div>`;
+
+/* ---------- Dashboard ---------- */
+function vDash(){
+  const P = db.patients, st = P.map(claimStatus);
+  const cnt = lab => st.filter(s=>s.label===lab).length;
+  const active = db.insurers.filter(i=>mouStatus(i).k==='ok').length;
+  const dueN = db.insurers.filter(i=>mouStatus(i).k==='warn').length;
+  const expN = db.insurers.filter(i=>mouStatus(i).k==='bad').length;
+  const sum = f => P.reduce((a,p)=>a+f(p),0);
+  const k = (l,v,c='') => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+  const insRows = db.insurers.map(i => {
+    const ps = P.filter(p=>p.insurerId===i.id);
+    return `<tr><td>${esc(i.name)}<div class="sub">${esc(i.mouNumber||'')}</div></td><td>${badge(mouStatus(i))}</td><td class="n">${ps.length}</td>
+      <td class="n">${money(ps.reduce((a,p)=>a+num(p.finalBill),0))}</td><td class="n">${money(ps.reduce((a,p)=>a+num(p.finalApproved),0))}</td>
+      <td class="n">${money(ps.reduce((a,p)=>a+num(p.settledAmount),0))}</td><td class="n">${money(ps.reduce((a,p)=>a+outstanding(p),0))}</td>
+      <td class="n">${ps.filter(p=>p.outcome==='Rejected').length}</td></tr>`;
+  }).join('');
+  const recent = [...P].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,6);
+  return `<div class="kpis">
+    ${k('Active MOUs', active, 'ok')}${k('MOU renewals due', dueN, dueN?'warn':'')}${k('MOUs expired', expN, expN?'bad':'')}
+    ${k('Total claims', P.length)}${k('Pre-auth pending / query', cnt('Pre-auth pending')+cnt('Pre-auth query'), 'warn')}
+    ${k('Rejected claims', cnt('Rejected')+cnt('Pre-auth denied'), 'bad')}
+    ${k('Pre-auth sanctioned', money(sum(sanctioned)))}${k('Final approved', money(sum(p=>p.outcome==='Rejected'?0:num(p.finalApproved))))}
+    ${k('Amount settled', money(sum(p=>num(p.settledAmount))), 'ok')}${k('Outstanding from insurers', money(sum(outstanding)), 'warn')}
+  </div>
+  <div class="card"><h2>Insurer-wise summary</h2>${db.insurers.length?`<div class="tbl"><table><thead><tr><th>Insurer</th><th>MOU status</th><th class="n">Claims</th><th class="n">Billed</th><th class="n">Final approved</th><th class="n">Settled</th><th class="n">Outstanding</th><th class="n">Rejected</th></tr></thead><tbody>${insRows}</tbody></table></div>`:empty('No insurers yet.', `<button class="btn pri" data-act="addIns">Add insurer / MOU</button> <button class="btn" data-act="sample">Load sample data</button>`)}</div>
+  <div class="card"><div class="row between"><h2>Recently updated claims</h2><button class="btn sm" data-act="goto" data-tab="claims">All claims →</button></div>
+  ${recent.length?claimTable(recent):empty('No patient claims yet.', `<button class="btn pri" data-act="addPat">New patient entry</button>`)}</div>`;
+}
+
+/* ---------- MOU ---------- */
+function vMou(){
+  const q = ui.mouQ.toLowerCase();
+  const list = db.insurers.filter(i => !q || [i.name,i.tpa,i.mouNumber].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(mouStatus(a).d??1e9)-(mouStatus(b).d??1e9));
+  const rows = list.map(i => { const s = mouStatus(i); return `<tr>
+    <td><strong>${esc(i.name)}</strong><div class="sub">${esc(i.type||'')}${i.tpa?' · TPA: '+esc(i.tpa):''}</div></td>
+    <td>${esc(i.mouNumber)}<div class="sub">${(i.renewals||[]).length?`Renewed ${(i.renewals||[]).length}×`:''}</div></td>
+    <td>${fmtDate(i.startDate)}</td><td>${fmtDate(i.endDate)}</td><td>${badge(s)}<div class="sub">Reminder ${has(i.reminderDays)?num(i.reminderDays):30} days before</div></td>
+    <td class="n">${num(i.discount)}%</td>
+    <td>${esc(i.contactPerson||'')}<div class="sub">${esc(i.phone||'')} ${esc(i.email||'')}</div></td>
+    <td class="noprint" style="white-space:nowrap">
+      <button class="btn sm pri" data-act="renew" data-id="${i.id}">Renew</button>
+      <button class="btn sm" data-act="ics" data-id="${i.id}" title="Download a calendar reminder">📅</button>
+      <button class="btn sm" data-act="rates" data-id="${i.id}">Rates</button>
+      <button class="btn sm" data-act="editIns" data-id="${i.id}">Edit</button>
+      <button class="btn sm dan" data-act="delIns" data-id="${i.id}">Delete</button></td></tr>`; }).join('');
+  return `<div class="card"><div class="row between"><h2>MOU register &amp; renewal reminders</h2>
+    <div class="row"><input placeholder="Search insurer / TPA / MOU no." value="${esc(ui.mouQ)}" data-bind="mouQ" style="min-width:220px">
+    <button class="btn" data-act="notify">🔔 Desktop alerts</button><button class="btn pri" data-act="addIns">+ Add MOU</button></div></div>
+    ${list.length?`<div class="tbl"><table><thead><tr><th>Insurer</th><th>MOU no.</th><th>Start</th><th>Expiry</th><th>Status / reminder</th><th class="n">Discount</th><th>Contact</th><th class="noprint"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : empty(db.insurers.length?'No match.':'No MOUs entered yet.', `<button class="btn pri" data-act="addIns">Add first MOU</button>`)}
+    <p class="sub">Reminders appear at the top of every screen once an MOU is within its reminder window, and stay red after expiry. Use 📅 to add the reminder to Google/Outlook calendar.</p></div>`;
+}
+
+/* ---------- Pricing ---------- */
+function vPrice(){
+  const tabs = [['tariff','Hospital tariff (rooms / procedures)'],['ins','Rates by insurer'],['compare','Compare all insurers']];
+  const head = `<div class="subtabs">${tabs.map(([k,l])=>`<button data-act="pview" data-v="${k}" class="${ui.priceView===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const cats = TARIFF_CATS.filter(c => db.tariffs.some(t=>t.category===c));
+  const catSel = `<select data-bind="tariffCat"><option value="">All categories</option>${cats.map(c=>`<option${ui.tariffCat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  const items = db.tariffs.filter(t => !ui.tariffCat || t.category===ui.tariffCat);
+  const grouped = fn => TARIFF_CATS.map(c => { const g = items.filter(t=>t.category===c); return g.length ? fn(c,g) : ''; }).join('');
+  if (!db.tariffs.length && ui.priceView!=='tariff') return head + `<div class="card">${empty('Add the hospital tariff first.', `<button class="btn pri" data-act="pview" data-v="tariff">Go to hospital tariff</button>`)}</div>`;
+
+  if (ui.priceView === 'tariff') {
+    return head + `<div class="card"><div class="row between"><h2>Hospital tariff</h2><div class="row">${catSel}<button class="btn" data-act="csvTariff">Export CSV</button><button class="btn pri" data-act="addTar">+ Add item</button></div></div>
+      ${items.length?`<div class="tbl"><table><thead><tr><th>Item</th><th>Code</th><th>Unit</th><th class="n">Hospital rate</th><th class="noprint"></th></tr></thead><tbody>
+      ${grouped((c,g)=>`<tr class="grp"><td colspan="5">${esc(c)}</td></tr>`+g.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.code||'')}</td><td>${esc(t.unit||'')}</td><td class="n">${money(t.rate)}</td>
+        <td class="noprint n"><button class="btn sm" data-act="editTar" data-id="${t.id}">Edit</button> <button class="btn sm dan" data-act="delTar" data-id="${t.id}">Delete</button></td></tr>`).join(''))}
+      </tbody></table></div>`:empty('No tariff items yet.', `<button class="btn pri" data-act="addTar">Add room / procedure</button>`)}</div>`;
+  }
+  if (ui.priceView === 'ins') {
+    if (!db.insurers.length) return head + `<div class="card">${empty('Add an insurer / MOU first.', `<button class="btn pri" data-act="addIns">Add MOU</button>`)}</div>`;
+    if (!insById(ui.priceIns)) ui.priceIns = db.insurers[0].id;
+    const ins = insById(ui.priceIns), s = mouStatus(ins);
+    let tH=0, tI=0; items.forEach(t=>{ tH+=num(t.rate); tI+=rateFor(ins.id,t).v; });
+    return head + `<div class="card"><div class="row between"><h2>Insurer rate card</h2><div class="row">
+      <select data-bind="priceIns">${db.insurers.map(i=>`<option value="${i.id}"${i.id===ins.id?' selected':''}>${esc(i.name)}</option>`).join('')}</select>${catSel}</div></div>
+      <div class="ins-head"><div><div class="sub">MOU no.</div>${esc(ins.mouNumber)}</div><div><div class="sub">Valid till</div>${fmtDate(ins.endDate)}</div><div><div class="sub">Status</div>${badge(s)}</div><div><div class="sub">Default discount</div>${num(ins.discount)}%</div><div><div class="sub">TPA</div>${esc(ins.tpa||'—')}</div></div>
+      <div class="row noprint" style="margin-bottom:8px"><span class="sub">Type an agreed rate to override the default (blue = custom). Leave blank to use hospital rate less ${num(ins.discount)}%.</span>
+        <span style="flex:1"></span><button class="btn sm" data-act="clearRates" data-id="${ins.id}">Reset to default discount</button><button class="btn sm" data-act="csvIns" data-id="${ins.id}">Export CSV</button><button class="btn sm" data-act="print">Print</button></div>
+      <div class="tbl"><table><thead><tr><th>Item</th><th>Unit</th><th class="n">Hospital rate</th><th class="n">${esc(ins.name)} rate</th><th class="n">Difference</th></tr></thead><tbody>
+      ${grouped((c,g)=>`<tr class="grp"><td colspan="5">${esc(c)}</td></tr>`+g.map(t=>{ const r=rateFor(ins.id,t), d=r.v-num(t.rate);
+        return `<tr><td>${esc(t.name)}<div class="sub">${esc(t.code||'')}</div></td><td>${esc(t.unit||'')}</td><td class="n">${money(t.rate)}</td>
+        <td class="n"><input class="rate ${r.custom?'custom':''}" type="number" step="any" min="0" data-rate="${t.id}" data-ins="${ins.id}" value="${r.custom?r.v:''}" placeholder="${r.v}"></td>
+        <td class="n ${d<0?'neg':d>0?'pos':''}">${d===0?'—':(d>0?'+':'')+money(d)}${num(t.rate)?` <span class="sub">(${(d/num(t.rate)*100).toFixed(1)}%)</span>`:''}</td></tr>`; }).join(''))}
+      <tr><td colspan="2"><strong>Total of listed items</strong></td><td class="n"><strong>${money(tH)}</strong></td><td class="n"><strong>${money(tI)}</strong></td><td class="n">${money(tI-tH)}</td></tr>
+      </tbody></table></div></div>`;
+  }
+  // compare
+  return head + `<div class="card"><div class="row between"><h2>Hospital rate vs every insurer</h2><div class="row">${catSel}<button class="btn" data-act="csvCompare">Export CSV</button><button class="btn" data-act="print">Print</button></div></div>
+    <div class="tbl"><table><thead><tr><th>Item</th><th class="n">Hospital</th>${db.insurers.map(i=>`<th class="n">${esc(i.name)}<div class="sub">${badge(mouStatus(i))}</div></th>`).join('')}</tr></thead><tbody>
+    ${grouped((c,g)=>`<tr class="grp"><td colspan="${2+db.insurers.length}">${esc(c)}</td></tr>`+g.map(t=>`<tr><td>${esc(t.name)}<div class="sub">${esc(t.unit||'')}</div></td><td class="n"><strong>${money(t.rate)}</strong></td>
+      ${db.insurers.map(i=>{ const r=rateFor(i.id,t); return `<td class="n"${r.custom?' style="color:var(--info)"':''}>${money(r.v)}</td>`; }).join('')}</tr>`).join(''))}
+    </tbody></table></div><p class="sub">Blue figures are custom MOU rates; others are hospital rate less the insurer's default discount.</p></div>`;
+}
+
+/* ---------- Claims ---------- */
+function filteredClaims(){
+  const q = ui.q.toLowerCase();
+  return db.patients.filter(p => {
+    if (ui.fIns && p.insurerId !== ui.fIns) return false;
+    if (ui.fStatus && claimStatus(p).label !== ui.fStatus) return false;
+    if (q && ![p.name,p.uhid,p.insuranceId,p.policyNumber,p.preauthNumber,p.claimNumber,p.phone,insById(p.insurerId)?.name].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b)=>(b.admissionDate||'').localeCompare(a.admissionDate||'') || (b.updated||0)-(a.updated||0));
+}
+function claimTable(list){
+  return `<div class="tbl"><table><thead><tr><th>Patient</th><th>Insurance / ID no.</th><th>Pre-auth</th><th class="n">Pre-auth approved</th><th class="n">Final approved</th><th class="n">Settled</th><th>Status</th><th class="noprint"></th></tr></thead><tbody>
+  ${list.map(p => { const i = insById(p.insurerId), s = claimStatus(p); return `<tr>
+    <td><strong>${esc(p.name)}</strong><div class="sub">${esc(p.uhid||'')}${p.admissionDate?' · Adm '+fmtDate(p.admissionDate):''}</div></td>
+    <td>${esc(i?.name||'—')}<div class="sub">ID: ${esc(p.insuranceId||'—')}</div></td>
+    <td>${esc(p.preauthNumber||'—')}<div class="sub">${p.preauthDate?fmtDate(p.preauthDate):''} ${esc(p.preauthTime||'')}</div></td>
+    <td class="n">${money(p.preauthApproved)}${has(p.enhancementApproved)&&num(p.enhancementApproved)?`<div class="sub">+${money(p.enhancementApproved)} enh.</div>`:''}</td>
+    <td class="n">${money(p.finalApproved)}</td><td class="n">${money(p.settledAmount)}</td>
+    <td>${badge(s)}${p.outcome==='Rejected'&&p.rejectionReason?`<div class="sub" style="color:var(--bad)">${esc(p.rejectionReason)}</div>`:''}</td>
+    <td class="noprint" style="white-space:nowrap"><button class="btn sm" data-act="viewPat" data-id="${p.id}">View</button> <button class="btn sm" data-act="editPat" data-id="${p.id}">Edit</button> <button class="btn sm dan" data-act="delPat" data-id="${p.id}">✕</button></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function vClaims(){
+  const list = filteredClaims();
+  return `<div class="card"><div class="row between"><h2>Patients &amp; claims</h2><div class="row">
+    <input placeholder="Search name, UHID, insurance ID, pre-auth no…" value="${esc(ui.q)}" data-bind="q" style="min-width:240px">
+    <select data-bind="fIns"><option value="">All insurers</option>${db.insurers.map(i=>`<option value="${i.id}"${ui.fIns===i.id?' selected':''}>${esc(i.name)}</option>`).join('')}</select>
+    <select data-bind="fStatus"><option value="">All statuses</option>${STATUS_LIST.map(s=>`<option${ui.fStatus===s?' selected':''}>${s}</option>`).join('')}</select>
+    <button class="btn" data-act="csvClaims">Export CSV</button><button class="btn pri" data-act="addPat">+ New patient</button></div></div>
+    ${list.length?claimTable(list):empty(db.patients.length?'No claims match these filters.':'No patient entries yet.', db.patients.length?'':`<button class="btn pri" data-act="addPat">New patient entry</button>`)}
+    <p class="sub">${list.length} claim${list.length===1?'':'s'} shown · Outstanding: ${money(list.reduce((a,p)=>a+outstanding(p),0))}</p></div>`;
+}
+function claimDetail(p){
+  const i = insById(p.insurerId), s = claimStatus(p);
+  const kv = rows => `<dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const ded = deduction(p);
+  return `<div class="row" style="margin-bottom:10px">${badge(s)} <span class="sub">Last updated ${p.updated?new Date(p.updated).toLocaleString():'—'}</span></div>
+  <div class="detail">
+    <section><h4>Patient</h4>${kv([['Name',esc(p.name)],['UHID / IP no.',esc(p.uhid||'—')],['Age / Gender',esc([p.age,p.gender].filter(Boolean).join(' / ')||'—')],['Phone',esc(p.phone||'—')],['Doctor',esc(p.doctor||'—')],['Admission',fmtDate(p.admissionDate)],['Discharge',fmtDate(p.dischargeDate)],['Room',esc(p.roomType||'—')],['Diagnosis',esc(p.diagnosis||'—')],['Procedure',esc(p.procedure||'—')]])}</section>
+    <section><h4>Insurance</h4>${kv([['Insurer',esc(i?.name||'—')],['TPA',esc(i?.tpa||'—')],['MOU no.',esc(i?.mouNumber||'—')],['Insurance ID',`<strong>${esc(p.insuranceId||'—')}</strong>`],['Policy no.',esc(p.policyNumber||'—')],['Policy holder',esc(p.policyHolder||'—')],['Claim / CCN',esc(p.claimNumber||'—')],['Sum insured',money(p.sumInsured)]])}</section>
+    <section><h4>Pre-authorization</h4>${kv([['Pre-auth no.',`<strong>${esc(p.preauthNumber||'—')}</strong>`],['Date',fmtDate(p.preauthDate)],['Time',esc(p.preauthTime||'—')],['Status',esc(p.preauthStatus||'—')],['Requested',money(p.preauthRequested)],['Approved',`<strong>${money(p.preauthApproved)}</strong>`],['Enhancement',money(p.enhancementApproved)],['Total sanctioned',money(sanctioned(p))]])}${p.preauthRemarks?`<p class="sub">${esc(p.preauthRemarks)}</p>`:''}</section>
+    <section><h4>Final approval &amp; settlement</h4>${kv([['Final bill',money(p.finalBill)],['Submitted on',fmtDate(p.finalSubmittedDate)],['Final approved',`<strong>${money(p.finalApproved)}</strong>`],['Approved on',fmtDate(p.finalApprovalDate)],['Disallowed',has(p.finalBill)&&has(p.finalApproved)?money(num(p.finalBill)-num(p.finalApproved)):'—'],['Paid by patient',money(p.patientPaid)],['Amount settled',`<strong>${money(p.settledAmount)}</strong>`],['Settled on',fmtDate(p.settlementDate)],['UTR / ref.',esc(p.utr||'—')],['TDS',money(p.tds)],['Short-paid (bill − settled − TDS)',ded==null?'—':money(ded)],['Outstanding',money(outstanding(p))]])}${p.deductionReason?`<p class="sub">Deductions: ${esc(p.deductionReason)}</p>`:''}</section>
+    ${p.outcome==='Rejected'?`<section class="rej"><h4>Claim rejected</h4>${kv([['Rejected on',fmtDate(p.rejectionDate)],['Stage',esc(p.rejectionStage||'—')],['Reason',`<strong>${esc(p.rejectionReason||'—')}</strong>`],['Letter / ref.',esc(p.rejectionLetterNo||'—')],['Amount rejected',money(p.rejectedAmount)],['Appeal',esc(p.appealStatus||'—')],['Appeal date',fmtDate(p.appealDate)]])}${p.rejectionRemarks?`<p class="sub">${esc(p.rejectionRemarks)}</p>`:''}</section>`:''}
+  </div>`;
+}
+
+/* ---------- Settings ---------- */
+function vSettings(){
+  return `<div class="card"><h2>Hospital settings</h2><div class="grid">
+    <label>Hospital name<input data-set="hospitalName" value="${esc(db.settings.hospitalName)}"></label>
+    <label>Currency symbol<input data-set="currency" value="${esc(db.settings.currency)}"></label>
+    <label>Number format<select data-set="locale">${[['en-IN','Indian (1,00,000)'],['en-US','International (100,000)']].map(([v,l])=>`<option value="${v}"${db.settings.locale===v?' selected':''}>${l}</option>`).join('')}</select></label>
+  </div></div>
+  <div class="card"><h2>Backup &amp; data</h2>
+    <p class="sub">All data is stored only in this browser on this computer. Export a backup regularly, and import it on another computer to move the data.</p>
+    <div class="row"><button class="btn pri" data-act="export">⬇ Export backup (JSON)</button><button class="btn" data-act="import">⬆ Import backup</button>
+    <button class="btn" data-act="sample">Load sample data</button><span style="flex:1"></span><button class="btn dan" data-act="wipe">Erase all data</button></div>
+    <p class="sub">${db.insurers.length} insurers · ${db.tariffs.length} tariff items · ${db.patients.length} patient claims</p></div>`;
+}
+
+/* ================= Actions ================= */
+function act(a, el){
+  const id = el.dataset.id;
+  switch(a){
+    case 'goto': ui.tab = el.dataset.tab; render(); break;
+    case 'pview': ui.priceView = el.dataset.v; render(); break;
+    case 'addIns': openForm('New MOU / insurer', F_INSURER, {}, d => { db.insurers.push({...d, id:uid(), renewals:[]}); toast('MOU saved'); }); break;
+    case 'editIns': openForm('Edit MOU / insurer', F_INSURER, insById(id), d => { Object.assign(insById(id), d); toast('MOU updated'); }); break;
+    case 'delIns': {
+      const used = db.patients.filter(p=>p.insurerId===id).length;
+      if (used) { alert(`This insurer has ${used} patient claim(s). Reassign or delete those first.`); break; }
+      if (confirm('Delete this insurer, its MOU and its rate card?')) { db.insurers = db.insurers.filter(i=>i.id!==id); delete db.rates[id]; save(); render(); } break; }
+    case 'renew': {
+      const i = insById(id); const end = i.endDate ? new Date(i.endDate+'T00:00') : today();
+      const ns = new Date(end); ns.setDate(ns.getDate()+1); const ne = new Date(ns); ne.setFullYear(ne.getFullYear()+1); ne.setDate(ne.getDate()-1);
+      openForm(`Renew MOU — ${i.name}`, [{title:'Renewal', fields:[
+        {k:'mouNumber', label:'New MOU number', req:true}, {k:'startDate', label:'New start date', type:'date', req:true},
+        {k:'endDate', label:'New expiry date', type:'date', req:true}, {k:'discount', label:'Discount (%)', type:'number'},
+        {k:'note', label:'Renewal note (rate revision etc.)', type:'textarea', wide:true}]}],
+        {mouNumber:i.mouNumber, startDate:iso(ns), endDate:iso(ne), discount:i.discount},
+        d => { (i.renewals ||= []).push({on:iso(new Date()), oldMou:i.mouNumber, oldStart:i.startDate, oldEnd:i.endDate, note:d.note});
+               Object.assign(i, {mouNumber:d.mouNumber, startDate:d.startDate, endDate:d.endDate, discount:d.discount}); toast('MOU renewed till '+fmtDate(d.endDate)); });
+      break; }
+    case 'ics': icsFor(insById(id)); break;
+    case 'rates': ui.tab='price'; ui.priceView='ins'; ui.priceIns=id; render(); break;
+    case 'notify': enableNotify(); break;
+    case 'addTar': openForm('New tariff item', F_TARIFF, {category: ui.tariffCat || 'Room / Bed', unit:'Per day'}, d => { db.tariffs.push({...d, id:uid()}); toast('Item added'); }); break;
+    case 'editTar': openForm('Edit tariff item', F_TARIFF, db.tariffs.find(t=>t.id===id), d => { Object.assign(db.tariffs.find(t=>t.id===id), d); }); break;
+    case 'delTar': if (confirm('Delete this tariff item (and all insurer rates for it)?')) { db.tariffs = db.tariffs.filter(t=>t.id!==id); Object.values(db.rates).forEach(r=>delete r[id]); save(); render(); } break;
+    case 'clearRates': if (confirm('Remove all custom rates for this insurer?')) { delete db.rates[id]; save(); render(); } break;
+    case 'addPat':
+      if (!db.insurers.length) { toast('Add an insurer / MOU first'); ui.tab='mou'; render(); break; }
+      openForm('New patient & insurance entry', F_PATIENT(), {outcome:'Active', preauthStatus:'Pending', admissionDate:iso(new Date())}, d => {
+        const ins = insById(d.insurerId), ms = ins && mouStatus(ins);
+        if (ms && ms.d != null && ms.d < 0 && !confirm(`Warning: the MOU with ${ins.name} expired on ${fmtDate(ins.endDate)}. Save anyway?`)) return false;
+        db.patients.push({...d, id:uid(), created:Date.now(), updated:Date.now()}); toast('Patient entry saved'); });
+      break;
+    case 'editPat': openForm('Edit patient & claim', F_PATIENT(), db.patients.find(p=>p.id===id), d => { Object.assign(db.patients.find(p=>p.id===id), d, {updated:Date.now()}); toast('Claim updated'); }); break;
+    case 'viewPat': { const p = db.patients.find(x=>x.id===id); openView(`${p.name} — claim summary`, claimDetail(p), `<button class="btn" data-act="print">Print</button><button class="btn pri" data-act="editPat" data-id="${id}">Edit</button>`); break; }
+    case 'delPat': if (confirm('Delete this patient entry permanently?')) { db.patients = db.patients.filter(p=>p.id!==id); save(); render(); } break;
+    case 'print': if ($('#dlg').open) document.body.classList.add('printing'); window.print(); document.body.classList.remove('printing'); break;
+    case 'csvClaims': csv('claims.csv', ['Patient','UHID','Age','Gender','Phone','Admission','Discharge','Diagnosis','Procedure','Insurer','TPA','Insurance ID','Policy no','Claim no','Pre-auth no','Pre-auth date','Pre-auth time','Requested','Pre-auth approved','Enhancement','Final bill','Final approved','Final approval date','Settled','Settlement date','UTR','TDS','Status','Rejection date','Rejection stage','Rejection reason','Rejection remarks','Appeal'],
+      filteredClaims().map(p=>{ const i=insById(p.insurerId); return [p.name,p.uhid,p.age,p.gender,p.phone,p.admissionDate,p.dischargeDate,p.diagnosis,p.procedure,i?.name,i?.tpa,p.insuranceId,p.policyNumber,p.claimNumber,p.preauthNumber,p.preauthDate,p.preauthTime,p.preauthRequested,p.preauthApproved,p.enhancementApproved,p.finalBill,p.finalApproved,p.finalApprovalDate,p.settledAmount,p.settlementDate,p.utr,p.tds,claimStatus(p).label,p.rejectionDate,p.rejectionStage,p.rejectionReason,p.rejectionRemarks,p.appealStatus]; })); break;
+    case 'csvTariff': csv('hospital-tariff.csv', ['Category','Item','Code','Unit','Hospital rate'], db.tariffs.map(t=>[t.category,t.name,t.code,t.unit,t.rate])); break;
+    case 'csvIns': { const i=insById(id); csv(`rates-${i.name}.csv`, ['Category','Item','Unit','Hospital rate',i.name+' rate','Custom'], db.tariffs.map(t=>{const r=rateFor(id,t); return [t.category,t.name,t.unit,t.rate,r.v,r.custom?'Yes':'No'];})); break; }
+    case 'csvCompare': csv('rate-comparison.csv', ['Category','Item','Unit','Hospital', ...db.insurers.map(i=>i.name)], db.tariffs.map(t=>[t.category,t.name,t.unit,t.rate, ...db.insurers.map(i=>rateFor(i.id,t).v)])); break;
+    case 'export': download(`insurance-desk-backup-${iso(new Date())}.json`, JSON.stringify(db,null,2), 'application/json'); toast('Backup downloaded'); break;
+    case 'import': $('#importFile').click(); break;
+    case 'sample': if (!db.insurers.length || confirm('Add sample data alongside your existing data?')) { loadSample(); save(); render(); toast('Sample data loaded'); } break;
+    case 'wipe': if (confirm('Erase ALL insurers, tariffs and claims from this browser? Export a backup first!') && confirm('Really erase everything?')) { db = blank(); save(); render(); } break;
+  }
+}
+function csv(name, head, rows){
+  const c = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  download(name, '﻿' + [head, ...rows].map(r=>r.map(c).join(',')).join('\r\n'), 'text/csv');
+}
+function icsFor(i){
+  if (!i.endDate) { toast('Set an expiry date first'); return; }
+  const r = has(i.reminderDays) ? num(i.reminderDays) : 30;
+  const d = new Date(i.endDate+'T00:00'); d.setDate(d.getDate()-r); const d2 = new Date(d); d2.setDate(d2.getDate()+1);
+  const f = x => iso(x).replace(/-/g,''), e = s => String(s||'').replace(/[\\,;]/g, m=>'\\'+m).replace(/\n/g,'\\n');
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Hospital Insurance Desk//EN','BEGIN:VEVENT',`UID:${i.id}-${f(d)}@insurance-desk`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,
+    `DTSTART;VALUE=DATE:${f(d)}`,`DTEND;VALUE=DATE:${f(d2)}`,`SUMMARY:${e('Renew MOU: '+i.name)}`,`DESCRIPTION:${e(`MOU ${i.mouNumber} with ${i.name} expires on ${fmtDate(i.endDate)}. Contact: ${i.contactPerson||''} ${i.phone||''} ${i.email||''}`)}`,
+    'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY',`DESCRIPTION:${e('Renew MOU: '+i.name)}`,'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  download(`MOU-renewal-${i.name.replace(/\W+/g,'-')}.ics`, ics, 'text/calendar');
+}
+function enableNotify(){
+  if (!('Notification' in window)) { toast('This browser does not support notifications'); return; }
+  Notification.requestPermission().then(p => { if (p==='granted') { toast('Desktop alerts on — shown each time the app is opened'); notifyDue(true); } else toast('Notifications were blocked'); });
+}
+function notifyDue(force){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const list = db.insurers.filter(i=>['warn','bad'].includes(mouStatus(i).k));
+  if (!list.length) { if (force) new Notification('No MOU renewals due'); return; }
+  const key = LS_KEY+'-notified', day = iso(new Date());
+  try { if (!force && localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch(e){}
+  new Notification(`${list.length} MOU renewal${list.length>1?'s':''} need attention`, {body: list.map(i=>`${i.name}: ${mouStatus(i).label}`).join('\n')});
+}
+
+/* ================= Sample data ================= */
+function loadSample(){
+  const addDays = n => { const d = today(); d.setDate(d.getDate()+n); return iso(d); };
+  const T = [
+    ['Room / Bed','General ward bed','RM-GW','Per day',2500],['Room / Bed','Semi-private room','RM-SP','Per day',4500],['Room / Bed','Private room','RM-PR','Per day',7000],['Room / Bed','Deluxe suite','RM-DX','Per day',11000],
+    ['ICU','ICU bed','ICU-01','Per day',12000],['ICU','ICU with ventilator','ICU-02','Per day',18000],
+    ['Consultation','Specialist consultation (IPD visit)','CN-01','Per visit',800],['Consultation','Super-specialist consultation','CN-02','Per visit',1200],
+    ['Procedure / Surgery','Appendectomy (laparoscopic)','PR-101','Per procedure',55000],['Procedure / Surgery','Cholecystectomy (laparoscopic)','PR-102','Per procedure',65000],['Procedure / Surgery','Coronary angiography','PR-201','Per procedure',18000],['Procedure / Surgery','Angioplasty (single stent)','PR-202','Per procedure',185000],
+    ['Package','Normal delivery package','PK-01','Per package',30000],['Package','Caesarean (LSCS) package','PK-02','Per package',55000],['Package','Cataract (phaco + IOL) package','PK-03','Per package',28000],
+    ['Investigation / Lab','Complete blood count','LB-01','Per test',400],['Investigation / Lab','Liver function test','LB-02','Per test',900],
+    ['Radiology','CT scan — head','RD-01','Per test',3500],['Radiology','MRI — brain','RD-02','Per test',7500],['OT / Equipment','Operation theatre charges','OT-01','Per hour',6000],
+  ].map(([category,name,code,unit,rate]) => ({id:uid(), category,name,code,unit,rate:String(rate)}));
+  db.tariffs.push(...T);
+  const I = [
+    {name:'Sample Health Insurance Co.', type:'Insurance Company', tpa:'', mouNumber:'MOU/SHI/2026/014', startDate:addDays(-340), endDate:addDays(25), reminderDays:'45', discount:'10', paymentTerms:'30', contactPerson:'Network desk', phone:'1800-000-0001', email:'network@example.com'},
+    {name:'Shield General Insurance', type:'Insurance Company', tpa:'Care Assist TPA', mouNumber:'SGI-NW-8812', startDate:addDays(-200), endDate:addDays(165), reminderDays:'30', discount:'12', paymentTerms:'45', contactPerson:'Provider relations', phone:'1800-000-0002', email:'providers@example.com'},
+    {name:'State Health Scheme', type:'Government Scheme', tpa:'', mouNumber:'SHS/EMP/2025/77', startDate:addDays(-370), endDate:addDays(-5), reminderDays:'60', discount:'25', paymentTerms:'60', contactPerson:'District coordinator', phone:'0000-000003', email:'scheme@example.com'},
+    {name:'Unity Corporate Health Plan', type:'Corporate', tpa:'MedLink TPA', mouNumber:'UCH-2026-03', startDate:addDays(-60), endDate:addDays(305), reminderDays:'30', discount:'8', paymentTerms:'30', contactPerson:'HR benefits', phone:'0000-000004', email:'benefits@example.com'},
+  ].map(i => ({...i, id:uid(), renewals:[]}));
+  db.insurers.push(...I);
+  const t = n => T.find(x=>x.code===n).id;
+  db.rates[I[0].id] = {[t('RM-PR')]:'6000', [t('PR-202')]:'160000', [t('PK-02')]:'48000'};
+  db.rates[I[2].id] = {[t('RM-GW')]:'1800', [t('PK-01')]:'15000', [t('PK-02')]:'25000', [t('PK-03')]:'15000'};
+  const P = [
+    {name:'Ravi Kumar', uhid:'IP-26-1042', age:'54', gender:'Male', phone:'9000000001', doctor:'Dr. A. Mehta', admissionDate:addDays(-22), dischargeDate:addDays(-18), roomType:'Private room', diagnosis:'Coronary artery disease', procedure:'Angioplasty (single stent)', insurerId:I[0].id, insuranceId:'SHI-77821034', policyNumber:'P/261100/01/2026/004512', claimNumber:'CL-554120', sumInsured:'500000',
+      preauthNumber:'PA-889120', preauthDate:addDays(-22), preauthTime:'11:40', preauthRequested:'210000', preauthApproved:'180000', preauthStatus:'Approved', enhancementApproved:'15000',
+      finalBill:'214500', finalSubmittedDate:addDays(-18), finalApproved:'196000', finalApprovalDate:addDays(-17), patientPaid:'18500', settledAmount:'192080', settlementDate:addDays(-3), utr:'UTR2611234567', tds:'3920', deductionReason:'Non-medical consumables ₹6,500; room rent capping ₹12,000', outcome:'Active'},
+    {name:'Anita Sharma', uhid:'IP-26-1101', age:'31', gender:'Female', phone:'9000000002', doctor:'Dr. S. Rao', admissionDate:addDays(-6), dischargeDate:addDays(-3), roomType:'Semi-private room', diagnosis:'Full-term pregnancy', procedure:'Caesarean (LSCS) package', insurerId:I[1].id, insuranceId:'CA-SGI-4410923', policyNumber:'SGI/HL/2026/99812', claimNumber:'CCN-10234',
+      preauthNumber:'CA-PA-55120', preauthDate:addDays(-6), preauthTime:'08:15', preauthRequested:'55000', preauthApproved:'48400', preauthStatus:'Approved', finalBill:'58200', finalSubmittedDate:addDays(-3), finalApproved:'50100', finalApprovalDate:addDays(-2), outcome:'Active'},
+    {name:'Mohammed Irfan', uhid:'IP-26-1120', age:'46', gender:'Male', doctor:'Dr. P. Nair', admissionDate:addDays(-1), roomType:'General ward bed', diagnosis:'Acute cholecystitis', procedure:'Cholecystectomy (laparoscopic)', insurerId:I[3].id, insuranceId:'UCH-EMP-20931', policyNumber:'UCH-GMC-2026',
+      preauthNumber:'ML-PA-7781', preauthDate:addDays(-1), preauthTime:'21:05', preauthRequested:'70000', preauthStatus:'Query Raised', preauthRemarks:'TPA asked for USG report and past consultation papers', outcome:'Active'},
+    {name:'Lakshmi Devi', uhid:'IP-26-0988', age:'67', gender:'Female', doctor:'Dr. K. Iyer', admissionDate:addDays(-40), dischargeDate:addDays(-37), roomType:'Semi-private room', diagnosis:'Senile cataract', procedure:'Cataract (phaco + IOL) package', insurerId:I[0].id, insuranceId:'SHI-77011290', policyNumber:'P/261100/01/2025/009981',
+      preauthNumber:'PA-870044', preauthDate:addDays(-41), preauthTime:'16:30', preauthRequested:'28000', preauthApproved:'25200', preauthStatus:'Approved', finalBill:'29500', finalSubmittedDate:addDays(-37),
+      outcome:'Rejected', rejectionDate:addDays(-30), rejectionStage:'Final claim', rejectionReason:'Waiting period not completed', rejectionLetterNo:'RJ/SHI/26/3321', rejectedAmount:'29500', appealStatus:'Appeal filed', appealDate:addDays(-25), rejectionRemarks:'Cataract has a 24-month waiting period; policy inception within 18 months.'},
+  ].map(p => ({...p, id:uid(), created:Date.now(), updated:Date.now()}));
+  db.patients.push(...P);
+}
+
+/* ================= Wiring ================= */
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-close]')) { closeDlg(); return; }
+  if (e.target.id === 'dlgOk') { dlgSave && dlgSave(); return; }
+  const tab = e.target.closest('#nav button'); if (tab) { ui.tab = tab.dataset.tab; render(); return; }
+  const a = e.target.closest('[data-act]'); if (a) { if ($('#dlg').open && !['print'].includes(a.dataset.act)) closeDlg(); act(a.dataset.act, a); }
+});
+let bindTimer;
+document.addEventListener('input', e => {
+  const b = e.target.dataset.bind;
+  if (b) { ui[b] = e.target.value; clearTimeout(bindTimer);
+    const pos = e.target.selectionStart, tagSel = `[data-bind="${b}"]`;
+    bindTimer = setTimeout(() => { render(); const el = $(tagSel); if (el && el.tagName==='INPUT') { el.focus(); try{el.setSelectionRange(pos,pos);}catch(_){} } }, e.target.tagName==='SELECT'?0:250); }
+  if (e.target.dataset.set) { db.settings[e.target.dataset.set] = e.target.value; save(); $('#hospName').textContent = db.settings.hospitalName; }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.rate) {
+    const r = (db.rates[el.dataset.ins] ||= {});
+    if (el.value === '') delete r[el.dataset.rate]; else r[el.dataset.rate] = el.value;
+    save();
+    setTimeout(() => { const nxt = document.activeElement?.dataset?.rate; render(); if (nxt) $(`[data-rate="${nxt}"]`)?.focus(); }, 0);
+  }
+  if (el.dataset.set === 'locale') render();
+});
+$('#dlg').addEventListener('keydown', e => { if (e.key==='Enter' && e.target.tagName==='INPUT' && dlgSave) { e.preventDefault(); dlgSave(); } });
+$('#dlg').addEventListener('close', () => document.body.classList.remove('printing'));
+$('#importFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { const d = JSON.parse(t); if (!Array.isArray(d.insurers) || !Array.isArray(d.patients)) throw 0;
+    if (confirm(`Replace current data with backup (${d.insurers.length} insurers, ${d.patients.length} claims)?`)) { db = {...blank(), ...d}; save(); render(); toast('Backup restored'); } })
+   .catch(() => toast('That file is not a valid backup')).finally(() => e.target.value = '');
+});
+
+render();
+notifyDue(false);
+</script>
+</body>
+</html>
