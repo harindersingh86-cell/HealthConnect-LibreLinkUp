@@ -21,9 +21,16 @@
     --shadow:none;
   }
 }
+:root[data-theme="dark"]{
+    --bg:#11161d; --panel:#1a212b; --ink:#e6ebf2; --muted:#9aa5b5; --line:#2c3644;
+    --brand:#3fb3d6; --brand-ink:#0b1a20; --brand-soft:#16323c;
+    --ok:#5fd394; --ok-soft:#173326; --warn:#f2b552; --warn-soft:#3a2c12;
+    --bad:#ff8a80; --bad-soft:#3d1c1a; --info:#9fb0ff; --info-soft:#1f2747;
+    --shadow:none;
+  }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
 .top{display:flex;align-items:center;gap:12px;padding:10px 16px;max-width:1280px;margin:0 auto}
 .top h1{font-size:17px;margin:0;font-weight:650}
 .top .hosp{color:var(--muted);font-size:13px}
@@ -59,12 +66,17 @@ tr.grp td{background:var(--brand-soft);font-weight:600;color:var(--brand)}
 .btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .btn.dan{color:var(--bad)}
 .btn.sm{padding:3px 8px;font-size:12px}
+body.preview .dl{display:none!important}
+.pvnote{background:var(--info-soft);color:var(--info);border-radius:8px;padding:8px 14px;margin-bottom:14px;font-size:13px}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 40%,transparent);border-color:var(--brand)}
 .row input,.row select{width:auto}
 input.rate{width:110px;text-align:right}
 input.rate.custom{border-color:var(--info);background:var(--info-soft)}
 dialog{border:0;border-radius:12px;padding:0;width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--panel);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+dialog.ask{width:min(440px,calc(100vw - 24px))}
+#askMsg{margin:0;font-size:15px}
+.btn.pri.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 dialog::backdrop{background:rgba(10,15,25,.45)}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 .dh h3{margin:0;font-size:16px}
@@ -136,6 +148,7 @@ a.lnk{color:var(--brand);text-decoration:none;font-weight:600;cursor:pointer} a.
 </header>
 <main id="main"></main>
 
+<dialog id="ask" class="ask"><div class="db"><p id="askMsg"></p></div><div class="df"><button class="btn" id="askNo">Cancel</button><button class="btn pri" id="askOk">Confirm</button></div></dialog>
 <dialog id="dlg">
   <div class="dh"><h3 id="dlgTitle"></h3><button class="btn sm" data-close>✕</button></div>
   <div class="db" id="dlgBody"></div>
@@ -173,6 +186,13 @@ const today = () => { const t = new Date(); t.setHours(0,0,0,0); return t; };
 const iso = dt => { const z = new Date(dt.getTime() - dt.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 const daysUntil = d => d ? Math.round((new Date(d+'T00:00') - today())/86400000) : null;
 const insById = id => db.insurers.find(i => i.id === id);
+function ask(msg, ok='Confirm', cancel='Cancel', danger=true){
+  return new Promise(res => { const d = $('#ask'), b = $('#askOk'), n = $('#askNo');
+    $('#askMsg').textContent = msg; b.textContent = ok || 'OK'; b.className = 'btn pri' + (danger && ok ? ' danger' : '');
+    n.hidden = !ok; n.textContent = cancel; let done = false;
+    const fin = v => { if (done) return; done = true; d.close(); res(v); };
+    b.onclick = () => fin(!!ok); n.onclick = () => fin(false); d.oncancel = () => fin(false); d.showModal(); });
+}
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600); }
 function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
 
@@ -343,9 +363,9 @@ function render(){
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
   const due = db.insurers.filter(i => ['warn','bad'].includes(mouStatus(i).k)).length;
   $('#mouCount').hidden = !due; $('#mouCount').textContent = due;
-  $('#main').innerHTML = reminderBanner() + ({dash:vDash, mou:vMou, ins:vIns, price:vPrice, claims:vClaims, settings:vSettings}[ui.tab] || vDash)();
+  $('#main').innerHTML = (document.body.classList.contains('preview') ? '<div class="pvnote">Preview with sample data (names, rates and contacts are made up). Your changes stay in this browser only. CSV export, backup download, print and calendar reminders work in the full app file.</div>' : '') + reminderBanner() + ({dash:vDash, mou:vMou, ins:vIns, price:vPrice, claims:vClaims, settings:vSettings}[ui.tab] || vDash)();
   saveUI();
-  const h = ui.tab==='ins' && ui.priceIns ? '#insurer/'+ui.priceIns : '#'+ui.tab;
+  const h = ui.tab==='ins' && ui.priceIns ? '#insurer-'+ui.priceIns : '#'+ui.tab;
   if (location.hash !== h) try { history.replaceState(null,'',h); } catch(e){}
 }
 function reminderBanner(){
@@ -400,13 +420,13 @@ function vMou(){
     <td>${esc(i.contactPerson||'')}<div class="sub">${esc(i.phone||'')} ${esc(i.email||'')}</div></td>
     <td class="noprint" style="white-space:nowrap">
       <button class="btn sm pri" data-act="renew" data-id="${i.id}">Renew</button>
-      <button class="btn sm" data-act="ics" data-id="${i.id}" title="Download a calendar reminder">📅</button>
+      <button class="btn sm dl" data-act="ics" data-id="${i.id}" title="Download a calendar reminder">📅</button>
       <button class="btn sm" data-act="insPage" data-id="${i.id}">Open page</button>
       <button class="btn sm" data-act="editIns" data-id="${i.id}">Edit</button>
       <button class="btn sm dan" data-act="delIns" data-id="${i.id}">Delete</button></td></tr>`; }).join('');
   return `<div class="card"><div class="row between"><h2>MOU register &amp; renewal reminders</h2>
     <div class="row"><input placeholder="Search insurer / TPA / MOU no." value="${esc(ui.mouQ)}" data-bind="mouQ" style="min-width:220px">
-    <button class="btn" data-act="notify">🔔 Desktop alerts</button><button class="btn pri" data-act="addIns">+ Add MOU</button></div></div>
+    <button class="btn dl" data-act="notify">🔔 Desktop alerts</button><button class="btn pri" data-act="addIns">+ Add MOU</button></div></div>
     ${list.length?`<div class="tbl"><table><thead><tr><th>Insurer</th><th>MOU no.</th><th>Start</th><th>Expiry</th><th>Status / reminder</th><th class="n">Discount</th><th>Contact</th><th class="noprint"></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : empty(db.insurers.length?'No match.':'No MOUs entered yet.', `<button class="btn pri" data-act="addIns">Add first MOU</button>`)}
     <p class="sub">Reminders appear at the top of every screen once an MOU is within its reminder window, and stay red after expiry. Use 📅 to add the reminder to Google/Outlook calendar.</p></div>`;
@@ -424,14 +444,14 @@ function vPrice(){
   if (!db.tariffs.length && ui.priceView!=='tariff') return head + `<div class="card">${empty('Add the hospital tariff first.', `<button class="btn pri" data-act="pview" data-v="tariff">Go to hospital tariff</button>`)}</div>`;
 
   if (ui.priceView === 'tariff') {
-    return head + `<div class="card"><div class="row between"><h2>Hospital tariff</h2><div class="row">${catSel}<button class="btn" data-act="csvTariff">Export CSV</button><button class="btn pri" data-act="addTar">+ Add item</button></div></div>
+    return head + `<div class="card"><div class="row between"><h2>Hospital tariff</h2><div class="row">${catSel}<button class="btn dl" data-act="csvTariff">Export CSV</button><button class="btn pri" data-act="addTar">+ Add item</button></div></div>
       ${items.length?`<div class="tbl"><table><thead><tr><th>Item</th><th>Code</th><th>Unit</th><th class="n">Hospital rate</th><th class="noprint"></th></tr></thead><tbody>
       ${grouped((c,g)=>`<tr class="grp"><td colspan="5">${esc(c)}</td></tr>`+g.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.code||'')}</td><td>${esc(t.unit||'')}</td><td class="n">${money(t.rate)}</td>
         <td class="noprint n"><button class="btn sm" data-act="editTar" data-id="${t.id}">Edit</button> <button class="btn sm dan" data-act="delTar" data-id="${t.id}">Delete</button></td></tr>`).join(''))}
       </tbody></table></div>`:empty('No tariff items yet.', `<button class="btn pri" data-act="addTar">Add room / procedure</button>`)}</div>`;
   }
   // compare
-  return head + `<div class="card"><div class="row between"><h2>Hospital rate vs every insurer</h2><div class="row">${catSel}<button class="btn" data-act="csvCompare">Export CSV</button><button class="btn" data-act="print">Print</button></div></div>
+  return head + `<div class="card"><div class="row between"><h2>Hospital rate vs every insurer</h2><div class="row">${catSel}<button class="btn dl" data-act="csvCompare">Export CSV</button><button class="btn dl" data-act="print">Print</button></div></div>
     <div class="tbl"><table><thead><tr><th>Item</th><th class="n">Hospital</th>${db.insurers.map(i=>`<th class="n"><a class="lnk" data-act="insPage" data-id="${i.id}">${esc(i.name)}</a><div class="sub">${badge(mouStatus(i))}</div></th>`).join('')}</tr></thead><tbody>
     ${grouped((c,g)=>`<tr class="grp"><td colspan="${2+db.insurers.length}">${esc(c)}</td></tr>`+g.map(t=>`<tr><td>${esc(t.name)}<div class="sub">${esc(t.unit||'')}</div></td><td class="n"><strong>${money(t.rate)}</strong></td>
       ${db.insurers.map(i=>{ const r=rateFor(i.id,t); return `<td class="n"${r.custom?' style="color:var(--info)"':''}>${money(r.v)}</td>`; }).join('')}</tr>`).join(''))}
@@ -462,7 +482,7 @@ function rateCard(ins){
       <div><div class="sub">Custom MOU rates</div><strong style="color:var(--info)">${cnt.cu}</strong></div></div>` : '';
   return `<div class="card"><div class="row between"><h2>${esc(ins.name)} price list vs hospital price list</h2><div class="row noprint">
       <select data-bind="tariffCat"><option value="">All categories</option>${cats.map(c=>`<option${ui.tariffCat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
-      <button class="btn sm" data-act="clearRates" data-id="${ins.id}">Reset to ${num(ins.discount)}% discount</button><button class="btn sm" data-act="csvIns" data-id="${ins.id}">Export CSV</button></div></div>
+      <button class="btn sm" data-act="clearRates" data-id="${ins.id}">Reset to ${num(ins.discount)}% discount</button><button class="btn sm dl" data-act="csvIns" data-id="${ins.id}">Export CSV</button></div></div>
     <p class="sub noprint">Type the agreed MOU rate to override an item (blue = custom MOU rate). Blank items use the hospital rate less ${num(ins.discount)}%.</p>
     ${db.tariffs.length ? strip + `<div class="tbl"><table><thead><tr><th>Room / procedure / item</th><th>Unit</th><th class="n hosp">Hospital rate</th><th class="n insr">${esc(ins.name)} rate</th><th class="n">Difference</th><th class="n">% of hospital rate</th></tr></thead><tbody>${rows.replace(/colspan="5"/g,'colspan="6"')}
       <tr><td colspan="2"><strong>Total of listed items</strong></td><td class="n hosp"><strong>${money(tH)}</strong></td><td class="n insr"><strong>${money(tI)}</strong></td><td class="n ${tI<tH?'neg':''}"><strong>${money(tI-tH)}</strong></td><td class="n"><strong>${avg.toFixed(1)}%</strong></td></tr></tbody></table></div>`
@@ -480,8 +500,8 @@ function vIns(){
   return chips + `<div class="card">
     <div class="ins-title"><div><div class="sub">${esc(db.settings.hospitalName||'')} · Insurer page</div><h2>${esc(ins.name)}</h2>
       <div class="sub">${esc(ins.type||'')}${ins.tpa?' · TPA: '+esc(ins.tpa):''}</div></div>
-      <div class="row noprint"><button class="btn sm pri" data-act="renew" data-id="${ins.id}">Renew MOU</button><button class="btn sm" data-act="ics" data-id="${ins.id}">📅 Reminder</button>
-      <button class="btn sm" data-act="editIns" data-id="${ins.id}">Edit</button><button class="btn sm" data-act="print">Print page</button></div></div>
+      <div class="row noprint"><button class="btn sm pri" data-act="renew" data-id="${ins.id}">Renew MOU</button><button class="btn sm dl" data-act="ics" data-id="${ins.id}">📅 Reminder</button>
+      <button class="btn sm" data-act="editIns" data-id="${ins.id}">Edit</button><button class="btn sm dl" data-act="print">Print page</button></div></div>
     <div class="ins-head">${info('MOU no.', esc(ins.mouNumber||'—'))}${info('Valid from', fmtDate(ins.startDate))}${info('Valid till', fmtDate(ins.endDate))}${info('MOU status', badge(s))}
       ${info('Reminder', (has(ins.reminderDays)?num(ins.reminderDays):30)+' days before expiry')}${info('Default discount', num(ins.discount)+'%')}${info('Payment terms', has(ins.paymentTerms)?num(ins.paymentTerms)+' days':'—')}
       ${info('Contact', esc(ins.contactPerson||'—'))}${info('Phone', esc(ins.phone||'—'))}${info('Email', esc(ins.email||'—'))}</div>
@@ -523,7 +543,7 @@ function vClaims(){
     <input placeholder="Search name, UHID, insurance ID, pre-auth no…" value="${esc(ui.q)}" data-bind="q" style="min-width:240px">
     <select data-bind="fIns"><option value="">All insurers</option>${db.insurers.map(i=>`<option value="${i.id}"${ui.fIns===i.id?' selected':''}>${esc(i.name)}</option>`).join('')}</select>
     <select data-bind="fStatus"><option value="">All statuses</option>${STATUS_LIST.map(s=>`<option${ui.fStatus===s?' selected':''}>${s}</option>`).join('')}</select>
-    <button class="btn" data-act="csvClaims">Export CSV</button><button class="btn pri" data-act="addPat">+ New patient</button></div></div>
+    <button class="btn dl" data-act="csvClaims">Export CSV</button><button class="btn pri" data-act="addPat">+ New patient</button></div></div>
     ${list.length?claimTable(list):empty(db.patients.length?'No claims match these filters.':'No patient entries yet.', db.patients.length?'':`<button class="btn pri" data-act="addPat">New patient entry</button>`)}
     <p class="sub">${list.length} claim${list.length===1?'':'s'} shown · Outstanding: ${money(list.reduce((a,p)=>a+outstanding(p),0))}</p></div>`;
 }
@@ -550,7 +570,7 @@ function vSettings(){
   </div></div>
   <div class="card"><h2>Backup &amp; data</h2>
     <p class="sub">All data is stored only in this browser on this computer. Export a backup regularly, and import it on another computer to move the data.</p>
-    <div class="row"><button class="btn pri" data-act="export">⬇ Export backup (JSON)</button><button class="btn" data-act="import">⬆ Import backup</button>
+    <div class="row"><button class="btn pri dl" data-act="export">⬇ Export backup (JSON)</button><button class="btn" data-act="import">⬆ Import backup</button>
     <button class="btn" data-act="sample">Load sample data</button><span style="flex:1"></span><button class="btn dan" data-act="wipe">Erase all data</button></div>
     <p class="sub">${db.insurers.length} insurers · ${db.tariffs.length} tariff items · ${db.patients.length} patient claims</p></div>`;
 }
@@ -565,8 +585,8 @@ function act(a, el){
     case 'editIns': openForm('Edit MOU / insurer', F_INSURER, insById(id), d => { Object.assign(insById(id), d); toast('MOU updated'); }); break;
     case 'delIns': {
       const used = db.patients.filter(p=>p.insurerId===id).length;
-      if (used) { alert(`This insurer has ${used} patient claim(s). Reassign or delete those first.`); break; }
-      if (confirm('Delete this insurer, its MOU and its rate card?')) { db.insurers = db.insurers.filter(i=>i.id!==id); delete db.rates[id]; save(); render(); } break; }
+      if (used) { ask(`This insurer has ${used} patient claim(s). Reassign or delete those first.`, null, 'OK'); break; }
+      ask('Delete this insurer, its MOU and its rate card?', 'Delete').then(y => { if (y) { db.insurers = db.insurers.filter(i=>i.id!==id); delete db.rates[id]; save(); render(); } }); break; }
     case 'renew': {
       const i = insById(id); const end = i.endDate ? new Date(i.endDate+'T00:00') : today();
       const ns = new Date(end); ns.setDate(ns.getDate()+1); const ne = new Date(ns); ne.setFullYear(ne.getFullYear()+1); ne.setDate(ne.getDate()-1);
@@ -583,18 +603,19 @@ function act(a, el){
     case 'notify': enableNotify(); break;
     case 'addTar': openForm('New tariff item', F_TARIFF, {category: ui.tariffCat || 'Room / Bed', unit:'Per day'}, d => { db.tariffs.push({...d, id:uid()}); toast('Item added'); }); break;
     case 'editTar': openForm('Edit tariff item', F_TARIFF, db.tariffs.find(t=>t.id===id), d => { Object.assign(db.tariffs.find(t=>t.id===id), d); }); break;
-    case 'delTar': if (confirm('Delete this tariff item (and all insurer rates for it)?')) { db.tariffs = db.tariffs.filter(t=>t.id!==id); Object.values(db.rates).forEach(r=>delete r[id]); save(); render(); } break;
-    case 'clearRates': if (confirm('Remove all custom rates for this insurer?')) { delete db.rates[id]; save(); render(); } break;
+    case 'delTar': ask('Delete this tariff item (and all insurer rates for it)?', 'Delete').then(y => { if (y) { db.tariffs = db.tariffs.filter(t=>t.id!==id); Object.values(db.rates).forEach(r=>delete r[id]); save(); render(); } }); break;
+    case 'clearRates': ask('Remove all custom MOU rates for this insurer?', 'Reset').then(y => { if (y) { delete db.rates[id]; save(); render(); } }); break;
     case 'addPat':
       if (!db.insurers.length) { toast('Add an insurer / MOU first'); ui.tab='mou'; render(); break; }
       openForm('New patient & insurance entry', F_PATIENT(), {outcome:'Active', preauthStatus:'Pending', admissionDate:iso(new Date()), insurerId: el.dataset.ins || ''}, d => {
         const ins = insById(d.insurerId), ms = ins && mouStatus(ins);
-        if (ms && ms.d != null && ms.d < 0 && !confirm(`Warning: the MOU with ${ins.name} expired on ${fmtDate(ins.endDate)}. Save anyway?`)) return false;
-        db.patients.push({...d, id:uid(), created:Date.now(), updated:Date.now()}); toast('Patient entry saved'); });
+        const add = () => { db.patients.push({...d, id:uid(), created:Date.now(), updated:Date.now()}); toast('Patient entry saved'); };
+        if (ms && ms.d != null && ms.d < 0) { ask(`The MOU with ${ins.name} expired on ${fmtDate(ins.endDate)}. Save anyway?`, 'Save anyway', 'Go back', false).then(y => { if (y) { add(); save(); closeDlg(); render(); } }); return false; }
+        add(); });
       break;
     case 'editPat': openForm('Edit patient & claim', F_PATIENT(), db.patients.find(p=>p.id===id), d => { Object.assign(db.patients.find(p=>p.id===id), d, {updated:Date.now()}); toast('Claim updated'); }); break;
-    case 'viewPat': { const p = db.patients.find(x=>x.id===id); openView(`${p.name} — claim summary`, claimDetail(p), `<button class="btn" data-act="print">Print</button><button class="btn pri" data-act="editPat" data-id="${id}">Edit</button>`); break; }
-    case 'delPat': if (confirm('Delete this patient entry permanently?')) { db.patients = db.patients.filter(p=>p.id!==id); save(); render(); } break;
+    case 'viewPat': { const p = db.patients.find(x=>x.id===id); openView(`${p.name} — claim summary`, claimDetail(p), `<button class="btn dl" data-act="print">Print</button><button class="btn pri" data-act="editPat" data-id="${id}">Edit</button>`); break; }
+    case 'delPat': ask('Delete this patient entry permanently?', 'Delete').then(y => { if (y) { db.patients = db.patients.filter(p=>p.id!==id); save(); render(); } }); break;
     case 'print': if ($('#dlg').open) document.body.classList.add('printing'); window.print(); document.body.classList.remove('printing'); break;
     case 'csvClaims': csv('claims.csv', ['Patient','UHID','Age','Gender','Phone','Admission','Discharge','Diagnosis','Procedure','Insurer','TPA','Insurance ID','Policy no','Claim no','Pre-auth no','Pre-auth date','Pre-auth time','Requested','Pre-auth approved','Enhancement','Final bill','Final approved','Final approval date','Settled','Settlement date','UTR','TDS','Status','Rejection date','Rejection stage','Rejection reason','Rejection remarks','Appeal'],
       filteredClaims().map(p=>{ const i=insById(p.insurerId); return [p.name,p.uhid,p.age,p.gender,p.phone,p.admissionDate,p.dischargeDate,p.diagnosis,p.procedure,i?.name,i?.tpa,p.insuranceId,p.policyNumber,p.claimNumber,p.preauthNumber,p.preauthDate,p.preauthTime,p.preauthRequested,p.preauthApproved,p.enhancementApproved,p.finalBill,p.finalApproved,p.finalApprovalDate,p.settledAmount,p.settlementDate,p.utr,p.tds,claimStatus(p).label,p.rejectionDate,p.rejectionStage,p.rejectionReason,p.rejectionRemarks,p.appealStatus]; })); break;
@@ -603,8 +624,8 @@ function act(a, el){
     case 'csvCompare': csv('rate-comparison.csv', ['Category','Item','Unit','Hospital', ...db.insurers.map(i=>i.name)], db.tariffs.map(t=>[t.category,t.name,t.unit,t.rate, ...db.insurers.map(i=>rateFor(i.id,t).v)])); break;
     case 'export': download(`insurance-desk-backup-${iso(new Date())}.json`, JSON.stringify(db,null,2), 'application/json'); toast('Backup downloaded'); break;
     case 'import': $('#importFile').click(); break;
-    case 'sample': if (!db.insurers.length || confirm('Add sample data alongside your existing data?')) { loadSample(); save(); render(); toast('Sample data loaded'); } break;
-    case 'wipe': if (confirm('Erase ALL insurers, tariffs and claims from this browser? Export a backup first!') && confirm('Really erase everything?')) { db = blank(); save(); render(); } break;
+    case 'sample': (db.insurers.length ? ask('Add sample data alongside your existing data?', 'Add sample data', 'Cancel', false) : Promise.resolve(true)).then(y => { if (y) { loadSample(); save(); render(); toast('Sample data loaded'); } }); break;
+    case 'wipe': ask('Erase ALL insurers, tariffs and claims from this browser? Export a backup first!', 'Erase').then(y => y && ask('Really erase everything? This cannot be undone.', 'Erase everything')).then(y => { if (y) { db = blank(); save(); render(); } }); break;
   }
 }
 function csv(name, head, rows){
@@ -702,11 +723,11 @@ $('#dlg').addEventListener('close', () => document.body.classList.remove('printi
 $('#importFile').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => { const d = JSON.parse(t); if (!Array.isArray(d.insurers) || !Array.isArray(d.patients)) throw 0;
-    if (confirm(`Replace current data with backup (${d.insurers.length} insurers, ${d.patients.length} claims)?`)) { db = {...blank(), ...d}; save(); render(); toast('Backup restored'); } })
+    return ask(`Replace current data with backup (${d.insurers.length} insurers, ${d.patients.length} claims)?`, 'Replace').then(y => { if (y) { db = {...blank(), ...d}; save(); render(); toast('Backup restored'); } }); })
    .catch(() => toast('That file is not a valid backup')).finally(() => e.target.value = '');
 });
 
-function fromHash(){ const h = location.hash.slice(1); if (!h) return; const m = h.match(/^insurer\/(.+)$/);
+function fromHash(){ const h = location.hash.slice(1); if (!h) return; const m = h.match(/^insurer[-\/]([a-z0-9]+)$/);
   if (m) { ui.tab='ins'; ui.priceIns=m[1]; } else if (['dash','mou','ins','price','claims','settings'].includes(h)) ui.tab=h; }
 window.addEventListener('hashchange', () => { fromHash(); render(); });
 fromHash();

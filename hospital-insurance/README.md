@@ -5,7 +5,7 @@ A single-file, offline web app for a hospital's insurance / TPA desk. Open `inde
 ## Modules
 
 - **MOUs & Insurers** – insurer / TPA / government-scheme register with MOU number, start & expiry dates, contacts, default discount and payment terms. Renewal reminders appear on every screen once an MOU is inside its reminder window (red after expiry), with a badge on the tab, optional desktop notifications, and a downloadable `.ics` calendar reminder. **Renew** keeps a renewal history.
-- **Insurer Pages** – a separate page for every insurer with its MOU details, renewal status, its own price list compared item-by-item with the hospital price list (difference in ₹ and % of hospital rate, below/above counts), and its own patients and claims. Each page has its own link (`index.html#insurer/<id>`) and prints on its own.
+- **Insurer Pages** – a separate page for every insurer with its MOU details, renewal status, its own price list compared item-by-item with the hospital price list (difference in ₹ and % of hospital rate, below/above counts), and its own patients and claims. Each page has its own link (`index.html#insurer-<id>`) and prints on its own.
 - **Hospital Pricing**
   - *Hospital tariff* – rooms/beds, ICU, consultations, procedures, packages, lab, radiology, OT.
   - *Compare all insurers* – hospital rate alongside every insurer's rate.
