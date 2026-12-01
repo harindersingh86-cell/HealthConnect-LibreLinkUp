@@ -95,8 +95,22 @@ fieldset.rej legend{color:var(--bad)}
 .ins-head{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
 .ins-head div{background:var(--bg);border-radius:8px;padding:8px 10px}
 .pos{color:var(--ok)} .neg{color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:6px;vertical-align:middle}
+.d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-bad{background:var(--bad)} .d-mut{background:var(--muted)}
+.cmp{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.cmpbar{width:90px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--muted) 20%,transparent);overflow:hidden;position:relative}
+.cmpbar span{position:absolute;left:0;top:0;bottom:0;background:var(--brand);border-radius:4px}
+.cmpbar.over span{background:var(--bad)}
+th.hosp,td.hosp{background:color-mix(in srgb,var(--bg) 70%,var(--panel))}
+th.insr,td.insr{background:var(--brand-soft)}
+.ins-title{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.ins-title h2{font-size:20px;margin:0}
+a.lnk{color:var(--brand);text-decoration:none;font-weight:600;cursor:pointer} a.lnk:hover{text-decoration:underline}
+.subtabs button.on .dot{box-shadow:0 0 0 2px var(--brand-ink)}
 @media (max-width:600px){ main{padding:12px} .top{padding:10px 12px} }
+.printonly{display:none}
 @media print{
+  .printonly{display:inline}
   header,nav,.noprint,.banner,.df,.dh .btn{display:none!important}
   body{background:#fff;color:#000}
   dialog{position:static;box-shadow:none;width:100%;max-height:none}
@@ -114,7 +128,8 @@ fieldset.rej legend{color:var(--bad)}
   <nav id="nav">
     <button data-tab="dash">Dashboard</button>
     <button data-tab="mou">MOUs &amp; Insurers <span class="count" id="mouCount" hidden></span></button>
-    <button data-tab="price">Pricing</button>
+    <button data-tab="ins">Insurer Pages</button>
+    <button data-tab="price">Hospital Pricing</button>
     <button data-tab="claims">Patients &amp; Claims</button>
     <button data-tab="settings">Settings &amp; Backup</button>
   </nav>
@@ -328,8 +343,10 @@ function render(){
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
   const due = db.insurers.filter(i => ['warn','bad'].includes(mouStatus(i).k)).length;
   $('#mouCount').hidden = !due; $('#mouCount').textContent = due;
-  $('#main').innerHTML = reminderBanner() + ({dash:vDash, mou:vMou, price:vPrice, claims:vClaims, settings:vSettings}[ui.tab] || vDash)();
+  $('#main').innerHTML = reminderBanner() + ({dash:vDash, mou:vMou, ins:vIns, price:vPrice, claims:vClaims, settings:vSettings}[ui.tab] || vDash)();
   saveUI();
+  const h = ui.tab==='ins' && ui.priceIns ? '#insurer/'+ui.priceIns : '#'+ui.tab;
+  if (location.hash !== h) try { history.replaceState(null,'',h); } catch(e){}
 }
 function reminderBanner(){
   const list = db.insurers.map(i => ({i, s:mouStatus(i)})).filter(x => ['warn','bad'].includes(x.s.k)).sort((a,b)=>a.s.d-b.s.d);
@@ -352,7 +369,7 @@ function vDash(){
   const k = (l,v,c='') => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
   const insRows = db.insurers.map(i => {
     const ps = P.filter(p=>p.insurerId===i.id);
-    return `<tr><td>${esc(i.name)}<div class="sub">${esc(i.mouNumber||'')}</div></td><td>${badge(mouStatus(i))}</td><td class="n">${ps.length}</td>
+    return `<tr><td><a class="lnk" data-act="insPage" data-id="${i.id}">${esc(i.name)}</a><div class="sub">${esc(i.mouNumber||'')}</div></td><td>${badge(mouStatus(i))}</td><td class="n">${ps.length}</td>
       <td class="n">${money(ps.reduce((a,p)=>a+num(p.finalBill),0))}</td><td class="n">${money(ps.reduce((a,p)=>a+num(p.finalApproved),0))}</td>
       <td class="n">${money(ps.reduce((a,p)=>a+num(p.settledAmount),0))}</td><td class="n">${money(ps.reduce((a,p)=>a+outstanding(p),0))}</td>
       <td class="n">${ps.filter(p=>p.outcome==='Rejected').length}</td></tr>`;
@@ -376,7 +393,7 @@ function vMou(){
   const list = db.insurers.filter(i => !q || [i.name,i.tpa,i.mouNumber].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>(mouStatus(a).d??1e9)-(mouStatus(b).d??1e9));
   const rows = list.map(i => { const s = mouStatus(i); return `<tr>
-    <td><strong>${esc(i.name)}</strong><div class="sub">${esc(i.type||'')}${i.tpa?' · TPA: '+esc(i.tpa):''}</div></td>
+    <td><a class="lnk" data-act="insPage" data-id="${i.id}">${esc(i.name)}</a><div class="sub">${esc(i.type||'')}${i.tpa?' · TPA: '+esc(i.tpa):''}</div></td>
     <td>${esc(i.mouNumber)}<div class="sub">${(i.renewals||[]).length?`Renewed ${(i.renewals||[]).length}×`:''}</div></td>
     <td>${fmtDate(i.startDate)}</td><td>${fmtDate(i.endDate)}</td><td>${badge(s)}<div class="sub">Reminder ${has(i.reminderDays)?num(i.reminderDays):30} days before</div></td>
     <td class="n">${num(i.discount)}%</td>
@@ -384,7 +401,7 @@ function vMou(){
     <td class="noprint" style="white-space:nowrap">
       <button class="btn sm pri" data-act="renew" data-id="${i.id}">Renew</button>
       <button class="btn sm" data-act="ics" data-id="${i.id}" title="Download a calendar reminder">📅</button>
-      <button class="btn sm" data-act="rates" data-id="${i.id}">Rates</button>
+      <button class="btn sm" data-act="insPage" data-id="${i.id}">Open page</button>
       <button class="btn sm" data-act="editIns" data-id="${i.id}">Edit</button>
       <button class="btn sm dan" data-act="delIns" data-id="${i.id}">Delete</button></td></tr>`; }).join('');
   return `<div class="card"><div class="row between"><h2>MOU register &amp; renewal reminders</h2>
@@ -397,8 +414,9 @@ function vMou(){
 
 /* ---------- Pricing ---------- */
 function vPrice(){
-  const tabs = [['tariff','Hospital tariff (rooms / procedures)'],['ins','Rates by insurer'],['compare','Compare all insurers']];
-  const head = `<div class="subtabs">${tabs.map(([k,l])=>`<button data-act="pview" data-v="${k}" class="${ui.priceView===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if (ui.priceView === 'ins') ui.priceView = 'tariff';
+  const tabs = [['tariff','Hospital tariff (rooms / procedures)'],['compare','Compare all insurers']];
+  const head = `<div class="subtabs">${tabs.map(([k,l])=>`<button data-act="pview" data-v="${k}" class="${ui.priceView===k?'on':''}">${l}</button>`).join('')}<button data-act="goto" data-tab="ins">Each insurer's price list →</button></div>`;
   const cats = TARIFF_CATS.filter(c => db.tariffs.some(t=>t.category===c));
   const catSel = `<select data-bind="tariffCat"><option value="">All categories</option>${cats.map(c=>`<option${ui.tariffCat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>`;
   const items = db.tariffs.filter(t => !ui.tariffCat || t.category===ui.tariffCat);
@@ -412,30 +430,69 @@ function vPrice(){
         <td class="noprint n"><button class="btn sm" data-act="editTar" data-id="${t.id}">Edit</button> <button class="btn sm dan" data-act="delTar" data-id="${t.id}">Delete</button></td></tr>`).join(''))}
       </tbody></table></div>`:empty('No tariff items yet.', `<button class="btn pri" data-act="addTar">Add room / procedure</button>`)}</div>`;
   }
-  if (ui.priceView === 'ins') {
-    if (!db.insurers.length) return head + `<div class="card">${empty('Add an insurer / MOU first.', `<button class="btn pri" data-act="addIns">Add MOU</button>`)}</div>`;
-    if (!insById(ui.priceIns)) ui.priceIns = db.insurers[0].id;
-    const ins = insById(ui.priceIns), s = mouStatus(ins);
-    let tH=0, tI=0; items.forEach(t=>{ tH+=num(t.rate); tI+=rateFor(ins.id,t).v; });
-    return head + `<div class="card"><div class="row between"><h2>Insurer rate card</h2><div class="row">
-      <select data-bind="priceIns">${db.insurers.map(i=>`<option value="${i.id}"${i.id===ins.id?' selected':''}>${esc(i.name)}</option>`).join('')}</select>${catSel}</div></div>
-      <div class="ins-head"><div><div class="sub">MOU no.</div>${esc(ins.mouNumber)}</div><div><div class="sub">Valid till</div>${fmtDate(ins.endDate)}</div><div><div class="sub">Status</div>${badge(s)}</div><div><div class="sub">Default discount</div>${num(ins.discount)}%</div><div><div class="sub">TPA</div>${esc(ins.tpa||'—')}</div></div>
-      <div class="row noprint" style="margin-bottom:8px"><span class="sub">Type an agreed rate to override the default (blue = custom). Leave blank to use hospital rate less ${num(ins.discount)}%.</span>
-        <span style="flex:1"></span><button class="btn sm" data-act="clearRates" data-id="${ins.id}">Reset to default discount</button><button class="btn sm" data-act="csvIns" data-id="${ins.id}">Export CSV</button><button class="btn sm" data-act="print">Print</button></div>
-      <div class="tbl"><table><thead><tr><th>Item</th><th>Unit</th><th class="n">Hospital rate</th><th class="n">${esc(ins.name)} rate</th><th class="n">Difference</th></tr></thead><tbody>
-      ${grouped((c,g)=>`<tr class="grp"><td colspan="5">${esc(c)}</td></tr>`+g.map(t=>{ const r=rateFor(ins.id,t), d=r.v-num(t.rate);
-        return `<tr><td>${esc(t.name)}<div class="sub">${esc(t.code||'')}</div></td><td>${esc(t.unit||'')}</td><td class="n">${money(t.rate)}</td>
-        <td class="n"><input class="rate ${r.custom?'custom':''}" type="number" step="any" min="0" data-rate="${t.id}" data-ins="${ins.id}" value="${r.custom?r.v:''}" placeholder="${r.v}"></td>
-        <td class="n ${d<0?'neg':d>0?'pos':''}">${d===0?'—':(d>0?'+':'')+money(d)}${num(t.rate)?` <span class="sub">(${(d/num(t.rate)*100).toFixed(1)}%)</span>`:''}</td></tr>`; }).join(''))}
-      <tr><td colspan="2"><strong>Total of listed items</strong></td><td class="n"><strong>${money(tH)}</strong></td><td class="n"><strong>${money(tI)}</strong></td><td class="n">${money(tI-tH)}</td></tr>
-      </tbody></table></div></div>`;
-  }
   // compare
   return head + `<div class="card"><div class="row between"><h2>Hospital rate vs every insurer</h2><div class="row">${catSel}<button class="btn" data-act="csvCompare">Export CSV</button><button class="btn" data-act="print">Print</button></div></div>
-    <div class="tbl"><table><thead><tr><th>Item</th><th class="n">Hospital</th>${db.insurers.map(i=>`<th class="n">${esc(i.name)}<div class="sub">${badge(mouStatus(i))}</div></th>`).join('')}</tr></thead><tbody>
+    <div class="tbl"><table><thead><tr><th>Item</th><th class="n">Hospital</th>${db.insurers.map(i=>`<th class="n"><a class="lnk" data-act="insPage" data-id="${i.id}">${esc(i.name)}</a><div class="sub">${badge(mouStatus(i))}</div></th>`).join('')}</tr></thead><tbody>
     ${grouped((c,g)=>`<tr class="grp"><td colspan="${2+db.insurers.length}">${esc(c)}</td></tr>`+g.map(t=>`<tr><td>${esc(t.name)}<div class="sub">${esc(t.unit||'')}</div></td><td class="n"><strong>${money(t.rate)}</strong></td>
       ${db.insurers.map(i=>{ const r=rateFor(i.id,t); return `<td class="n"${r.custom?' style="color:var(--info)"':''}>${money(r.v)}</td>`; }).join('')}</tr>`).join(''))}
     </tbody></table></div><p class="sub">Blue figures are custom MOU rates; others are hospital rate less the insurer's default discount.</p></div>`;
+}
+
+
+/* ---------- Insurer page (one page per insurer) ---------- */
+function rateCard(ins){
+  const cats = TARIFF_CATS.filter(c => db.tariffs.some(t=>t.category===c));
+  const items = db.tariffs.filter(t => !ui.tariffCat || t.category===ui.tariffCat);
+  let tH=0, tI=0; items.forEach(t=>{ tH+=num(t.rate); tI+=rateFor(ins.id,t).v; });
+  const rows = TARIFF_CATS.map(c => { const g = items.filter(t=>t.category===c); if (!g.length) return '';
+    return `<tr class="grp"><td colspan="5">${esc(c)}</td></tr>` + g.map(t => { const r = rateFor(ins.id,t), d = r.v - num(t.rate);
+      const pct = num(t.rate) ? r.v/num(t.rate)*100 : 0;
+      return `<tr><td>${esc(t.name)}<div class="sub">${esc(t.code||'')}${r.custom?' · <span style="color:var(--info)">MOU rate</span>':''}</div></td><td>${esc(t.unit||'')}</td><td class="n hosp">${money(t.rate)}</td>
+      <td class="n insr"><span class="noprint"><input class="rate ${r.custom?'custom':''}" type="number" step="any" min="0" data-rate="${t.id}" data-ins="${ins.id}" value="${r.custom?r.v:''}" placeholder="${r.v}"></span><span class="printonly"><strong>${money(r.v)}</strong></span></td>
+      <td class="n ${d<0?'neg':d>0?'pos':''}">${d===0?'Same':(d>0?'+':'')+money(d)}</td>
+      <td class="n"><div class="cmp"><div class="cmpbar ${pct>100?'over':''}"><span style="width:${Math.min(pct,100)}%"></span></div><span>${pct.toFixed(0)}%</span></div></td></tr>`; }).join(''); }).join('');
+  const cnt = items.reduce((a,t)=>{ const v=rateFor(ins.id,t).v, h=num(t.rate); a[v<h?'lo':v>h?'hi':'eq']++; if (db.rates[ins.id]?.[t.id]!=null) a.cu++; return a; }, {lo:0,eq:0,hi:0,cu:0});
+  const avg = tH ? tI/tH*100 : 0;
+  const strip = items.length ? `<div class="ins-head">
+      <div><div class="sub">Items compared</div><strong>${items.length}</strong></div>
+      <div><div class="sub">Insurer pays vs hospital tariff</div><strong>${avg.toFixed(1)}%</strong> <span class="sub">(${(100-avg).toFixed(1)}% less)</span></div>
+      <div><div class="sub">Below hospital rate</div><strong class="neg">${cnt.lo}</strong></div>
+      <div><div class="sub">Same as hospital</div><strong>${cnt.eq}</strong></div>
+      <div><div class="sub">Above hospital rate</div><strong class="pos">${cnt.hi}</strong></div>
+      <div><div class="sub">Custom MOU rates</div><strong style="color:var(--info)">${cnt.cu}</strong></div></div>` : '';
+  return `<div class="card"><div class="row between"><h2>${esc(ins.name)} price list vs hospital price list</h2><div class="row noprint">
+      <select data-bind="tariffCat"><option value="">All categories</option>${cats.map(c=>`<option${ui.tariffCat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <button class="btn sm" data-act="clearRates" data-id="${ins.id}">Reset to ${num(ins.discount)}% discount</button><button class="btn sm" data-act="csvIns" data-id="${ins.id}">Export CSV</button></div></div>
+    <p class="sub noprint">Type the agreed MOU rate to override an item (blue = custom MOU rate). Blank items use the hospital rate less ${num(ins.discount)}%.</p>
+    ${db.tariffs.length ? strip + `<div class="tbl"><table><thead><tr><th>Room / procedure / item</th><th>Unit</th><th class="n hosp">Hospital rate</th><th class="n insr">${esc(ins.name)} rate</th><th class="n">Difference</th><th class="n">% of hospital rate</th></tr></thead><tbody>${rows.replace(/colspan="5"/g,'colspan="6"')}
+      <tr><td colspan="2"><strong>Total of listed items</strong></td><td class="n hosp"><strong>${money(tH)}</strong></td><td class="n insr"><strong>${money(tI)}</strong></td><td class="n ${tI<tH?'neg':''}"><strong>${money(tI-tH)}</strong></td><td class="n"><strong>${avg.toFixed(1)}%</strong></td></tr></tbody></table></div>`
+      : empty('No hospital tariff yet.', `<button class="btn pri" data-act="goto" data-tab="price">Add rooms / procedures</button>`)}</div>`;
+}
+function vIns(){
+  if (!db.insurers.length) return `<div class="card">${empty('No insurers yet.', `<button class="btn pri" data-act="addIns">Add insurer / MOU</button> <button class="btn" data-act="sample">Load sample data</button>`)}</div>`;
+  if (!insById(ui.priceIns)) ui.priceIns = db.insurers[0].id;
+  const ins = insById(ui.priceIns), s = mouStatus(ins), ps = db.patients.filter(p=>p.insurerId===ins.id);
+  const sum = f => ps.reduce((a,p)=>a+f(p),0);
+  const k = (l,v,c='') => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+  const info = (l,v) => `<div><div class="sub">${l}</div>${v}</div>`;
+  const chips = `<div class="subtabs noprint">${db.insurers.map(i=>`<button data-act="insPage" data-id="${i.id}" class="${i.id===ins.id?'on':''}">${esc(i.name)}<span class="dot d-${mouStatus(i).k}"></span></button>`).join('')}<button data-act="addIns">+ Add insurer</button></div>`;
+  const ren = (ins.renewals||[]);
+  return chips + `<div class="card">
+    <div class="ins-title"><div><div class="sub">${esc(db.settings.hospitalName||'')} · Insurer page</div><h2>${esc(ins.name)}</h2>
+      <div class="sub">${esc(ins.type||'')}${ins.tpa?' · TPA: '+esc(ins.tpa):''}</div></div>
+      <div class="row noprint"><button class="btn sm pri" data-act="renew" data-id="${ins.id}">Renew MOU</button><button class="btn sm" data-act="ics" data-id="${ins.id}">📅 Reminder</button>
+      <button class="btn sm" data-act="editIns" data-id="${ins.id}">Edit</button><button class="btn sm" data-act="print">Print page</button></div></div>
+    <div class="ins-head">${info('MOU no.', esc(ins.mouNumber||'—'))}${info('Valid from', fmtDate(ins.startDate))}${info('Valid till', fmtDate(ins.endDate))}${info('MOU status', badge(s))}
+      ${info('Reminder', (has(ins.reminderDays)?num(ins.reminderDays):30)+' days before expiry')}${info('Default discount', num(ins.discount)+'%')}${info('Payment terms', has(ins.paymentTerms)?num(ins.paymentTerms)+' days':'—')}
+      ${info('Contact', esc(ins.contactPerson||'—'))}${info('Phone', esc(ins.phone||'—'))}${info('Email', esc(ins.email||'—'))}</div>
+    ${ins.notes?`<p class="sub">Notes: ${esc(ins.notes)}</p>`:''}
+    ${ren.length?`<p class="sub">Renewal history: ${ren.map(r=>`${fmtDate(r.on)} — previous MOU ${esc(r.oldMou||'')} (${fmtDate(r.oldStart)} to ${fmtDate(r.oldEnd)})${r.note?': '+esc(r.note):''}`).join(' · ')}</p>`:''}
+  </div>
+  <div class="kpis">${k('Patients / claims', ps.length)}${k('Pre-auth sanctioned', money(sum(sanctioned)))}${k('Final approved', money(sum(p=>p.outcome==='Rejected'?0:num(p.finalApproved))))}
+    ${k('Settled', money(sum(p=>num(p.settledAmount))),'ok')}${k('Outstanding', money(sum(outstanding)),'warn')}${k('Rejected', ps.filter(p=>p.outcome==='Rejected').length,'bad')}</div>
+  ${rateCard(ins)}
+  <div class="card"><div class="row between"><h2>${esc(ins.name)} — patients &amp; claims</h2><button class="btn pri noprint" data-act="addPat" data-ins="${ins.id}">+ New patient for ${esc(ins.name)}</button></div>
+    ${ps.length?claimTable([...ps].sort((a,b)=>(b.admissionDate||'').localeCompare(a.admissionDate||''))):empty('No patients under this insurer yet.')}</div>`;
 }
 
 /* ---------- Claims ---------- */
@@ -504,7 +561,7 @@ function act(a, el){
   switch(a){
     case 'goto': ui.tab = el.dataset.tab; render(); break;
     case 'pview': ui.priceView = el.dataset.v; render(); break;
-    case 'addIns': openForm('New MOU / insurer', F_INSURER, {}, d => { db.insurers.push({...d, id:uid(), renewals:[]}); toast('MOU saved'); }); break;
+    case 'addIns': openForm('New MOU / insurer', F_INSURER, {}, d => { const n = {...d, id:uid(), renewals:[]}; db.insurers.push(n); ui.tab='ins'; ui.priceIns=n.id; toast('MOU saved — insurer page created'); }); break;
     case 'editIns': openForm('Edit MOU / insurer', F_INSURER, insById(id), d => { Object.assign(insById(id), d); toast('MOU updated'); }); break;
     case 'delIns': {
       const used = db.patients.filter(p=>p.insurerId===id).length;
@@ -522,7 +579,7 @@ function act(a, el){
                Object.assign(i, {mouNumber:d.mouNumber, startDate:d.startDate, endDate:d.endDate, discount:d.discount}); toast('MOU renewed till '+fmtDate(d.endDate)); });
       break; }
     case 'ics': icsFor(insById(id)); break;
-    case 'rates': ui.tab='price'; ui.priceView='ins'; ui.priceIns=id; render(); break;
+    case 'rates': case 'insPage': ui.tab='ins'; ui.priceIns=id; render(); window.scrollTo(0,0); break;
     case 'notify': enableNotify(); break;
     case 'addTar': openForm('New tariff item', F_TARIFF, {category: ui.tariffCat || 'Room / Bed', unit:'Per day'}, d => { db.tariffs.push({...d, id:uid()}); toast('Item added'); }); break;
     case 'editTar': openForm('Edit tariff item', F_TARIFF, db.tariffs.find(t=>t.id===id), d => { Object.assign(db.tariffs.find(t=>t.id===id), d); }); break;
@@ -530,7 +587,7 @@ function act(a, el){
     case 'clearRates': if (confirm('Remove all custom rates for this insurer?')) { delete db.rates[id]; save(); render(); } break;
     case 'addPat':
       if (!db.insurers.length) { toast('Add an insurer / MOU first'); ui.tab='mou'; render(); break; }
-      openForm('New patient & insurance entry', F_PATIENT(), {outcome:'Active', preauthStatus:'Pending', admissionDate:iso(new Date())}, d => {
+      openForm('New patient & insurance entry', F_PATIENT(), {outcome:'Active', preauthStatus:'Pending', admissionDate:iso(new Date()), insurerId: el.dataset.ins || ''}, d => {
         const ins = insById(d.insurerId), ms = ins && mouStatus(ins);
         if (ms && ms.d != null && ms.d < 0 && !confirm(`Warning: the MOU with ${ins.name} expired on ${fmtDate(ins.endDate)}. Save anyway?`)) return false;
         db.patients.push({...d, id:uid(), created:Date.now(), updated:Date.now()}); toast('Patient entry saved'); });
@@ -649,6 +706,10 @@ $('#importFile').addEventListener('change', e => {
    .catch(() => toast('That file is not a valid backup')).finally(() => e.target.value = '');
 });
 
+function fromHash(){ const h = location.hash.slice(1); if (!h) return; const m = h.match(/^insurer\/(.+)$/);
+  if (m) { ui.tab='ins'; ui.priceIns=m[1]; } else if (['dash','mou','ins','price','claims','settings'].includes(h)) ui.tab=h; }
+window.addEventListener('hashchange', () => { fromHash(); render(); });
+fromHash();
 render();
 notifyDue(false);
 </script>
